@@ -168,7 +168,34 @@ End with a natural opening for action, not a direct question.{% endif %}
 {{ storyTime }}
 {% endif %}{% if tieredContextBlock != blank %}
 {{ tieredContextBlock }}
-{% endif %}{% if styleGuidance != blank %}{{ styleGuidance }}{% endif %}`,
+{% endif %}{%- if stylePatterns.size > 0 or styleAssessment != blank %}
+<style_guidance>
+Based on analysis of {{ styleReviewEntries }} recent entries.
+{%- if stylePatterns.size > 0 %}
+
+<overused_patterns>
+Avoid these patterns in what you write next; the alternatives are options, not replacements.
+{%- for pattern in stylePatterns %}
+
+Pattern: {{ pattern.phrase }}
+Repetitions: {{ pattern.frequency }} ({{ pattern.severity }})
+{%- if pattern.alternatives.size > 0 %}
+Alternatives:
+{%- for alternative in pattern.alternatives %}
+- {{ alternative }}
+{%- endfor %}
+{%- endif %}
+{%- endfor %}
+</overused_patterns>
+{%- endif %}
+{%- if styleAssessment != blank %}
+
+<overall_assessment>
+{{ styleAssessment }}
+</overall_assessment>
+{%- endif %}
+</style_guidance>
+{%- endif %}`,
   userContent: `{%- case narratorReinforcement %}
 {%- when 'minimal' %}You are the narrator of this interactive adventure. I am the player controlling protagonist named {{ protagonistName }}.
 {%- when 'full' -%}
@@ -376,7 +403,34 @@ End at a natural narrative beat.{% endif %}
 {{ storyTime }}
 {% endif %}{% if tieredContextBlock != blank %}
 {{ tieredContextBlock }}
-{% endif %}{% if styleGuidance != blank %}{{ styleGuidance }}{% endif %}`,
+{% endif %}{%- if stylePatterns.size > 0 or styleAssessment != blank %}
+<style_guidance>
+Based on analysis of {{ styleReviewEntries }} recent entries.
+{%- if stylePatterns.size > 0 %}
+
+<overused_patterns>
+Avoid these patterns in what you write next; the alternatives are options, not replacements.
+{%- for pattern in stylePatterns %}
+
+Pattern: {{ pattern.phrase }}
+Repetitions: {{ pattern.frequency }} ({{ pattern.severity }})
+{%- if pattern.alternatives.size > 0 %}
+Alternatives:
+{%- for alternative in pattern.alternatives %}
+- {{ alternative }}
+{%- endfor %}
+{%- endif %}
+{%- endfor %}
+</overused_patterns>
+{%- endif %}
+{%- if styleAssessment != blank %}
+
+<overall_assessment>
+{{ styleAssessment }}
+</overall_assessment>
+{%- endif %}
+</style_guidance>
+{%- endif %}`,
   userContent: `{%- if narratorReinforcement == 'minimal' %}You are a skilled fiction writer. I am the author directing the story. Write what I ask for.{% endif %}
 {%- if narratorReinforcement == 'full' %}
 {%- case pov %}

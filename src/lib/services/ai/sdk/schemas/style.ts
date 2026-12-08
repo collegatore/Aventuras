@@ -5,7 +5,7 @@
  */
 
 import * as z from 'zod'
-import type { StyleReview } from '#lib/types/index.ts'
+import type { PersistentPhraseAnalysis, StyleGuidance, StyleReview } from '#lib/types/index.ts'
 
 // Lenient on the way back only: a preprocess leaves the JSON Schema sent to the provider unchanged,
 // so every key stays required there. Only fields where an empty or numeric-string value is still a
@@ -39,6 +39,25 @@ export type Severity = 'low' | 'medium' | 'high'
 export function severityOf(frequency: number): Severity {
   if (frequency >= 6) return 'high'
   return frequency >= 4 ? 'medium' : 'low'
+}
+
+/** One overused pattern as a narrator template receives it. */
+export type StylePatternVar = PersistentPhraseAnalysis & { severity: Severity }
+
+/** The review as template data; the pack's narrator template does all the wording. */
+export interface StyleReviewVariables {
+  styleReviewEntries: number
+  stylePatterns: StylePatternVar[]
+  styleAssessment: string
+}
+
+export function styleReviewVariables(review: StyleGuidance | null): StyleReviewVariables {
+  if (!review) return { styleReviewEntries: 0, stylePatterns: [], styleAssessment: '' }
+  return {
+    styleReviewEntries: review.reviewedEntryCount,
+    stylePatterns: review.phrases.map((p) => ({ ...p, severity: severityOf(p.frequency) })),
+    styleAssessment: review.overallAssessment,
+  }
 }
 
 export const styleReviewResultSchema = z.object({

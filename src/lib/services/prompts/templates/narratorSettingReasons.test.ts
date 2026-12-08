@@ -3,6 +3,7 @@ import {
   narratorSettingReasons,
   TARGET_RESPONSE_LENGTH_VAR,
   NARRATOR_REINFORCEMENT_VAR,
+  STYLE_PATTERNS_VAR,
 } from './narratorSettingReasons'
 import { templateReferencesVariable } from './templateReferences'
 import { storyTemplates } from './narrative'
@@ -20,7 +21,11 @@ describe('narratorSettingReasons', () => {
           systemTemplate: template.content,
           customSystemPrompt: undefined,
         }),
-      ).toEqual({ targetResponseLength: undefined, narratorReinforcement: undefined })
+      ).toEqual({
+        targetResponseLength: undefined,
+        narratorReinforcement: undefined,
+        styleReview: undefined,
+      })
     }
   })
 
@@ -31,7 +36,7 @@ describe('narratorSettingReasons', () => {
         systemTemplate: REINFORCEMENT,
         customSystemPrompt: undefined,
       }),
-    ).toEqual({ targetResponseLength: undefined, narratorReinforcement: undefined })
+    ).toMatchObject({ targetResponseLength: undefined, narratorReinforcement: undefined })
   })
 
   it('reads a custom system prompt in place of the pack system half', () => {
@@ -53,6 +58,26 @@ describe('narratorSettingReasons', () => {
     expect(result.targetResponseLength).toContain("prompt pack's narrator prompts")
     expect(result.targetResponseLength).toContain('{{ targetResponseLength }}')
     expect(result.narratorReinforcement).toContain('{{ narratorReinforcement }}')
+  })
+
+  it('reports a custom prompt that still renders the former style guidance', () => {
+    const result = narratorSettingReasons({
+      userTemplate: PLAIN,
+      systemTemplate: '{% for p in stylePatterns %}{{ p.phrase }}{% endfor %}',
+      customSystemPrompt: '{{ styleGuidance }}',
+    })
+    expect(result.styleReview).toContain('custom system prompt')
+    expect(result.styleReview).toContain('{{ stylePatterns }}')
+  })
+
+  it('accepts the style patterns in the turn message', () => {
+    expect(
+      narratorSettingReasons({
+        userTemplate: '{% for p in stylePatterns %}{{ p.phrase }}{% endfor %}',
+        systemTemplate: PLAIN,
+        customSystemPrompt: undefined,
+      }).styleReview,
+    ).toBeUndefined()
   })
 
   it('does not count the former composed length variable', () => {
@@ -80,6 +105,10 @@ describe.each(storyTemplates.map((t) => [t.id, t] as const))(
         true,
       )
       expect(templateReferencesVariable(template.content, NARRATOR_REINFORCEMENT_VAR)).toBe(false)
+    })
+
+    it('words the style review in the system half', () => {
+      expect(templateReferencesVariable(template.content, STYLE_PATTERNS_VAR)).toBe(true)
     })
   },
 )

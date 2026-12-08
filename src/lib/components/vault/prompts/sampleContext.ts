@@ -1,3 +1,5 @@
+import type { StylePatternVar } from '#lib/services/ai/index.ts'
+
 /**
  * Sample values for template preview rendering.
  * Used by both TemplatePreview (rendering) and TestVariablesModal (pre-filling inputs).
@@ -23,7 +25,8 @@ export const runtimeSamples: Record<string, string> = {
   recentContent: '[Recent story content would appear here...]',
   tieredContextBlock: '[Lorebook entries injected by tiered retrieval...]',
   chapterSummaries: '[Formatted chapter summaries from memory system...]',
-  styleGuidance: '[Style guidance from repetition analysis...]',
+  styleReviewEntries: '24',
+  styleAssessment: '[Overall assessment from the style review...]',
   retrievedChapterContext: '[Retrieved chapter context from memory...]',
   inlineImageInstructions: '[Instructions for inline image generation...]',
   visualProseInstructions: '[Instructions for visual prose mode...]',
@@ -64,6 +67,7 @@ export const runtimeSamples: Record<string, string> = {
   lorebookContext: '[Relevant lorebook entries injected by context system...]',
   protagonistDescription: 'A young woman with silver hair and violet eyes',
   povInstruction: 'Write in second person perspective.',
+  styleGuidance: "[Hint to match the player's action style...]",
 
   // Shared / Common
   userInput: 'I want to explore the ancient ruins to the north.',
@@ -152,3 +156,16 @@ export const runtimeSamples: Record<string, string> = {
 
 /** All sample values combined (system + runtime) */
 export const allSamples: Record<string, string> = { ...systemSamples, ...runtimeSamples }
+
+/** Samples for list variables, which the Test Variables modal cannot edit. */
+export const listSamples: Record<string, StylePatternVar[]> = {
+  stylePatterns: [
+    {
+      phrase: 'a beat passed',
+      frequency: 7,
+      severity: 'high',
+      alternatives: ['she waited', 'time stretched'],
+    },
+    { phrase: 'the room holds', frequency: 4, severity: 'medium', alternatives: [] },
+  ],
+}

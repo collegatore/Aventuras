@@ -98,6 +98,7 @@ import type {
 import { EntryRetrievalService, getEntryRetrievalConfigFromSettings } from './retrieval'
 export { clearTier3SelectionCache } from './retrieval'
 export { TranslationService } from './utils'
+export type { StylePatternVar } from './sdk/schemas/style'
 export {
   planCharacterResponse,
   type CharacterResponsePlan,

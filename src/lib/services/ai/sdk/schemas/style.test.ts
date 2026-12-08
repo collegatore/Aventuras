@@ -5,8 +5,10 @@ import {
   salvageStyleReview,
   severityOf,
   styleReviewResultSchema,
+  styleReviewVariables,
   validPhrases,
 } from './style'
+import type { StyleGuidance } from '#lib/types/index.ts'
 
 const phrase = (overrides: Record<string, unknown> = {}) => ({
   phrase: 'eyes widening',
@@ -63,6 +65,52 @@ describe('severityOf', () => {
       'high',
       'high',
     ])
+  })
+})
+
+describe('styleReviewVariables', () => {
+  const review = (overrides: Partial<StyleGuidance> = {}): StyleGuidance => ({
+    id: 'r1',
+    storyId: 's1',
+    entryId: 'e1',
+    reviewedEntryCount: 24,
+    createdAt: 0,
+    overallAssessment: 'Leans on silence.',
+    phrases: [
+      { phrase: 'a beat passed', frequency: 6, alternatives: ['she waited'] },
+      { phrase: 'the room holds', frequency: 4, alternatives: [] },
+      { phrase: 'eyes widening', frequency: 3, alternatives: [] },
+    ],
+    failure: null,
+    ...overrides,
+  })
+
+  it('passes the count, each phrase with its severity, and the assessment', () => {
+    expect(styleReviewVariables(review())).toEqual({
+      styleReviewEntries: 24,
+      stylePatterns: [
+        { phrase: 'a beat passed', frequency: 6, alternatives: ['she waited'], severity: 'high' },
+        { phrase: 'the room holds', frequency: 4, alternatives: [], severity: 'medium' },
+        { phrase: 'eyes widening', frequency: 3, alternatives: [], severity: 'low' },
+      ],
+      styleAssessment: 'Leans on silence.',
+    })
+  })
+
+  it('keeps the count and assessment of a review with no phrases', () => {
+    expect(styleReviewVariables(review({ phrases: [] }))).toEqual({
+      styleReviewEntries: 24,
+      stylePatterns: [],
+      styleAssessment: 'Leans on silence.',
+    })
+  })
+
+  it('passes nothing without a review', () => {
+    expect(styleReviewVariables(null)).toEqual({
+      styleReviewEntries: 0,
+      stylePatterns: [],
+      styleAssessment: '',
+    })
   })
 })
 

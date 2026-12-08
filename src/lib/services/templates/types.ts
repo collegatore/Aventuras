@@ -5,11 +5,13 @@
  * Templates use LiquidJS syntax with {{ variable }}, {% if %}, {% for %}, and filters.
  */
 
+import type { StylePatternVar } from '#lib/services/ai/index.ts'
+
 /**
  * Variable data type
  * Defines what kind of value a variable holds.
  */
-export type VariableType = 'text' | 'number' | 'boolean' | 'enum'
+export type VariableType = 'text' | 'number' | 'boolean' | 'enum' | 'list'
 
 /**
  * Variable category
@@ -43,9 +45,12 @@ export interface VariableDefinition {
 /**
  * Template context
  * The flat context object passed to render().
- * Simple values only - no nested objects, no variable references to other variables.
+ * Simple values only, plus the style review's pattern list, which templates loop over.
  */
-export type TemplateContext = Record<string, string | number | boolean | string[] | undefined>
+export type TemplateContext = Record<
+  string,
+  string | number | boolean | string[] | StylePatternVar[] | undefined
+>
 
 /**
  * Validation error type

@@ -37,9 +37,17 @@ Response Length works the same way: `targetResponseLength` reaches the template 
 The application writes no length text of its own, and the length buttons show no paragraph counts, since
 what a length means is the pack's to say.
 
+The Style Reviewer's review reaches the narrator the same way, as data: `styleReviewEntries` (how many
+entries it read), `stylePatterns` (a list of `phrase`, `frequency`, `severity`, `alternatives`) and
+`styleAssessment`. The shipped system halves word it as a `<style_guidance>` block, looping over the
+patterns in Liquid, and render it when the review has patterns or an assessment. A narrator prompt that
+references none of the three never shows the review to the narrator, though reviews keep running.
+
 A custom system prompt replaces the system half only. The turn message still comes from the pack, so
 Story Settings decides whether either control is available by looking at the `-user` template regardless
 of an override — and at the effective system prompt too, since a pack may carry the setting in either.
+The same check on `stylePatterns` gives a note under those controls while the Style Reviewer is on; it
+disables nothing, since the reviewer is a global setting and other stories may use it.
 Only a reference Liquid would evaluate counts (`templateReferences.ts`); a comment, a raw block or a
 quoted name does not. The new-story wizard runs the same check (`resolveNarratorSettingAvailability`) against
 the pack and mode chosen in it, with no custom prompt; the SillyTavern import offers neither setting, so its

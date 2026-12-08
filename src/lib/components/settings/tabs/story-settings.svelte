@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
   import { story } from '#lib/stores/story.svelte.ts'
+  import { settings } from '#lib/stores/settings.svelte.ts'
   import { hasRequiredCredentials } from '#lib/services/ai/image/index.ts'
   import { templateEngine } from '#lib/services/templates/engine.ts'
   import { PROMPT_TEMPLATES } from '#lib/services/prompts/templates/index.ts'
@@ -31,7 +32,9 @@
     'tieredContextBlock',
     'retrievedChapterContext',
     'chapterSummaries',
-    'styleGuidance',
+    'styleReviewEntries',
+    'stylePatterns',
+    'styleAssessment',
     'inlineImageInstructions',
     'visualProseInstructions',
     'runtimeVars_characters',
@@ -80,7 +83,12 @@
         { name: 'tieredContextBlock', desc: 'Recent story memory injected by the memory system' },
         { name: 'chapterSummaries', desc: 'Summaries of past chapters' },
         { name: 'retrievedChapterContext', desc: 'Retrieved chapter context from memory' },
-        { name: 'styleGuidance', desc: 'Style review guidance (when style reviewer is active)' },
+        { name: 'styleReviewEntries', desc: 'Entries the style review read (0 without one)' },
+        {
+          name: 'stylePatterns',
+          desc: 'Overused patterns: loop over them for phrase, frequency, severity, alternatives',
+        },
+        { name: 'styleAssessment', desc: "The style review's overall assessment" },
       ],
     },
     {
@@ -158,9 +166,10 @@
     }
   })
 
-  // Both settings do nothing unless a prompt that will actually run reads their variable.
+  // Each does nothing unless a prompt that will actually run reads its variable.
   let lengthUnavailableReason = $state<string | undefined>(undefined)
   let reinforcementUnavailableReason = $state<string | undefined>(undefined)
+  let styleReviewUnusedReason = $state<string | undefined>(undefined)
   $effect(() => {
     const storyId = story.currentStory?.id
     const override = savedCustomPrompt
@@ -175,11 +184,13 @@
       if (cancelled) return
       lengthUnavailableReason = reasons.targetResponseLength
       reinforcementUnavailableReason = reasons.narratorReinforcement
+      styleReviewUnusedReason = reasons.styleReview
     })().catch((error) => {
       console.warn('[StorySettings] Narrator setting check failed:', error)
       if (cancelled) return
       lengthUnavailableReason = undefined
       reinforcementUnavailableReason = undefined
+      styleReviewUnusedReason = undefined
     })
 
     return () => {
@@ -202,7 +213,7 @@
     const result = templateEngine.parseTemplate(value)
     validationResult = result
     unknownVars = result.success
-      ? templateEngine.extractVariableNames(value).filter((v) => !KNOWN_VARIABLES.has(v))
+      ? (templateEngine.outsideVariables(value) ?? []).filter((v) => !KNOWN_VARIABLES.has(v))
       : []
   }
 
@@ -271,6 +282,10 @@
     disabledReason="Cannot be changed mid-story. Set during story creation."
     voiceDisabledReason="Change it with Edit story, on the story's card in the library."
   />
+
+  {#if settings.systemServicesSettings.styleReviewer.enabled && styleReviewUnusedReason}
+    <p class="text-xs text-amber-600 dark:text-amber-400">{styleReviewUnusedReason}</p>
+  {/if}
 
   <!-- ── Custom System Prompt ─────────────────────────────────────────────── -->
   <div class="border-t pt-4">
