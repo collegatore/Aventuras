@@ -138,3 +138,56 @@ describe('the recorded style review', () => {
     expect(later.triggered).toBe(true)
   })
 })
+
+describe('a story whose prompts do not word the review', () => {
+  const reason = 'Neither narrator prompt references {{ stylePatterns }}.'
+
+  it('fails the step with the reason on every new turn, without a request or a stored review', async () => {
+    const { reporting, steps } = recorded()
+    const analyzeStyle = vi.fn(async () => review())
+    const setResult = vi.fn(async () => {})
+    const scheduler = new StyleReviewScheduler({ analyzeStyle, unusedReason: async () => reason })
+    const callbacks = { setLoading: vi.fn(), setResult }
+
+    // Due on the first turn, not on the second: both fail.
+    const first = await scheduler.checkAndTrigger(input(), callbacks, reporting)
+    await scheduler.checkAndTrigger(input({ triggerInterval: 4 }), callbacks, reporting)
+
+    expect(first).toEqual({ triggered: false, failed: true })
+    expect(steps()).toMatchObject([
+      { label: 'Style review', status: 'failed', error: reason },
+      { label: 'Style review', status: 'failed', error: reason },
+    ])
+    expect(analyzeStyle).not.toHaveBeenCalled()
+    expect(setResult).not.toHaveBeenCalled()
+  })
+
+  it('adds no step on a regenerate', async () => {
+    const { reporting, steps } = recorded()
+    const unusedReason = vi.fn(async () => reason)
+
+    await new StyleReviewScheduler({
+      analyzeStyle: vi.fn(async () => review()),
+      unusedReason,
+    }).checkAndTrigger(input({ newTurn: false }), undefined, reporting)
+
+    expect(steps()).toEqual([])
+    expect(unusedReason).not.toHaveBeenCalled()
+  })
+
+  it('reviews as usual when the prompts word it or the check throws', async () => {
+    for (const unusedReason of [
+      async () => undefined,
+      async () => {
+        throw new Error('pack read failed')
+      },
+    ]) {
+      const analyzeStyle = vi.fn(async () => review())
+      const result = await new StyleReviewScheduler({ analyzeStyle, unusedReason }).checkAndTrigger(
+        input(),
+      )
+      expect(result.triggered).toBe(true)
+      expect(analyzeStyle).toHaveBeenCalledOnce()
+    }
+  })
+})

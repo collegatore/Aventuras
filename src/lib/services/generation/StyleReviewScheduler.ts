@@ -49,6 +49,8 @@ export interface StyleReviewDependencies {
     recentEntriesCount: number,
     activityParentId?: string,
   ) => Promise<StyleReviewResult>
+  /** Why no review could reach the narrator, if the story's prompts do not word it. */
+  unusedReason?: () => Promise<string | undefined>
 }
 
 /** Where a due review records itself: a *Style review* step under `parentId`. */
@@ -101,6 +103,21 @@ export class StyleReviewScheduler {
 
     if (!enabled || !storyId || !newTurn) return { triggered: false }
 
+    // An empty parent would put the step at the root of the newest turn.
+    const activity = reporting?.parentId ? reporting.activity : NO_ACTIVITY
+
+    // Checked every turn, not only when due: the cause never clears on its own, and nothing is
+    // stored, so the interval keeps counting and a fixed pack gets a due review straight away.
+    const unused = await this.deps.unusedReason?.().catch((error: unknown) => {
+      log('Style review prompt check failed; reviewing anyway', error)
+      return undefined
+    })
+    if (unused) {
+      const stepId = activity.startStep('Style review', { parentId: reporting?.parentId })
+      closeStep(activity, stepId, unused)
+      return { triggered: false, failed: true }
+    }
+
     const since = narrationsSinceReview(entries, reviews)
     log('Style review counter', { source, storyId, narrationsSinceReview: since, triggerInterval })
 
@@ -113,8 +130,6 @@ export class StyleReviewScheduler {
 
     log('Triggering style review...')
     uiCallbacks?.setLoading(true, storyId)
-    // An empty parent would put the step at the root of the newest turn.
-    const activity = reporting?.parentId ? reporting.activity : NO_ACTIVITY
     const stepId = activity.startStep('Style review', {
       parentId: reporting?.parentId,
       isLLM: true,

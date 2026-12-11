@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import type { StoryEntry, StyleReview } from '#lib/types/index.ts'
-import { guidanceFor, narrationsSinceReview, newestNarration } from './styleReviewSelection'
+import {
+  guidanceFor,
+  lastResponseReview,
+  narrationsSinceReview,
+  newestNarration,
+} from './styleReviewSelection'
 
 type PathEntry = Pick<StoryEntry, 'id' | 'type'>
 
@@ -99,5 +104,33 @@ describe('the guidance the narrator receives', () => {
 
   it('treats a review with no phrases as clean, not as missing', () => {
     expect(guidanceFor(turns(12), [review('n6'), review('n10')], schedule)?.phrases).toEqual([])
+  })
+})
+
+describe('the review the last response had', () => {
+  it('leaves out a review stored on the newest narration', () => {
+    const result = lastResponseReview(turns(8), [review('n2'), review('n8')], schedule)
+    expect(result.guidance?.entryId).toBe('n2')
+    expect(result.newerFailure).toBeNull()
+  })
+
+  it('gives a newer failure beside the review in effect', () => {
+    const result = lastResponseReview(turns(8), [review('n2'), review('n5', true)], schedule)
+    expect(result.guidance?.entryId).toBe('n2')
+    expect(result.newerFailure).toBe('provider down')
+  })
+
+  it('gives no failure older than the review in effect', () => {
+    const result = lastResponseReview(turns(8), [review('n2', true), review('n5')], schedule)
+    expect(result.guidance?.entryId).toBe('n5')
+    expect(result.newerFailure).toBeNull()
+  })
+
+  it('gives nothing before any review', () => {
+    expect(lastResponseReview(turns(3), [], schedule)).toEqual({
+      guidance: null,
+      patterns: [],
+      newerFailure: null,
+    })
   })
 })

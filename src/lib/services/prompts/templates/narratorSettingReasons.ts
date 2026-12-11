@@ -34,10 +34,10 @@ export function narratorSettingReasons(prompts: NarratorPrompts): NarratorSettin
       ? undefined
       : custom
         ? `Neither the custom system prompt nor the pack's turn message references ` +
-          `{{ ${STYLE_PATTERNS_VAR} }}, so the Style Reviewer's reviews will not reach the ` +
-          `narrator. Add the style guidance block to the custom prompt.`
+          `{{ ${STYLE_PATTERNS_VAR} }}, so the Style Reviewer does not run for this story. Add ` +
+          `the style guidance block to the custom prompt.`
         : `Neither of the prompt pack's narrator prompts references {{ ${STYLE_PATTERNS_VAR} }}, ` +
-          `so the Style Reviewer's reviews will not reach the narrator. Add the style guidance ` +
-          `block to the pack's narrator template, or choose a pack that has it.`,
+          `so the Style Reviewer does not run for this story. Add the style guidance block to ` +
+          `the pack's narrator template, or choose a pack that has it.`,
   }
 }

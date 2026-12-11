@@ -19,6 +19,8 @@
   import type { EntryMetadata, Story } from '#lib/types/index.ts'
   import { aiService } from '#lib/services/ai/index.ts'
   import { database } from '#lib/services/database.ts'
+  import { DEFAULT_PACK_ID } from '#lib/services/packs/index.ts'
+  import { resolveNarratorSettingAvailability } from '#lib/services/context/index.ts'
   import { SimpleActivationTracker } from '#lib/services/ai/retrieval/EntryRetrievalService.ts'
   import { TranslationService } from '#lib/services/ai/utils/TranslationService.ts'
   import { Send, Wand2, MessageSquare, Brain, Sparkles, PenLine, Square } from '@lucide/svelte'
@@ -350,7 +352,8 @@
     }
   }
 
-  function buildBackgroundTaskDependencies(storyId: string): BackgroundTaskDependencies {
+  function buildBackgroundTaskDependencies(currentStory: Story): BackgroundTaskDependencies {
+    const storyId = currentStory.id
     return {
       chapterService: {
         analyzeForChapter: aiService.analyzeForChapter.bind(aiService),
@@ -371,6 +374,15 @@
             recentEntriesCount,
             activityParentId,
           ),
+        unusedReason: async () => {
+          const packId = (await database.getStoryPackId(storyId)) || DEFAULT_PACK_ID
+          const reasons = await resolveNarratorSettingAvailability(
+            packId,
+            currentStory.mode,
+            currentStory.settings?.customSystemPrompt,
+          )
+          return reasons.styleReview
+        },
       },
     }
   }
@@ -997,7 +1009,7 @@
       }
 
       const coordinator = new BackgroundTaskCoordinator(
-        buildBackgroundTaskDependencies(currentStoryRef.id),
+        buildBackgroundTaskDependencies(currentStoryRef),
       )
       const input = buildBackgroundTaskInput(currentStoryRef, countStyleReview, styleReviewSource)
       const bgStoryId = currentStoryRef.id

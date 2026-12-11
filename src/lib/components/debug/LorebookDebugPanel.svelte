@@ -1,6 +1,8 @@
 <script lang="ts">
   import { ui } from '#lib/stores/ui.svelte.ts'
   import { story } from '#lib/stores/story.svelte.ts'
+  import { settings } from '#lib/stores/settings.svelte.ts'
+  import { lastResponseReview } from '#lib/services/ai/index.ts'
   import {
     toRetrievalSnapshot,
     positionsToTurns,
@@ -28,6 +30,7 @@
     Loader2,
     Merge,
     Brain,
+    Feather,
   } from '@lucide/svelte'
   import { runManualLoreManagement } from '#lib/services/generation/index.ts'
   import DuplicatesModal from '#lib/components/duplicates/DuplicatesModal.svelte'
@@ -76,6 +79,12 @@
         ].filter((s) => s.entries.length > 0)
       : [],
   )
+
+  // What the reviewer provided, not what the narrator made of it: that depends on the pack.
+  const styleReview = $derived.by(() => {
+    const reviewer = settings.systemServicesSettings.styleReviewer
+    return reviewer.enabled ? lastResponseReview(story.entries, ui.styleReviews, reviewer) : null
+  })
 
   const total = $derived(sections.reduce((sum, s) => sum + s.entries.length, 0))
   const totalTokens = $derived(sections.reduce((sum, s) => sum + s.tokens, 0))
@@ -430,6 +439,60 @@
               {/each}
             </div>
           {/each}
+
+          <Separator class="my-6" />
+          <div class="space-y-4">
+            <h3 class="flex items-center gap-2 text-base font-semibold">
+              <Feather class="h-4 w-4" />
+              Style Review
+            </h3>
+            {#if styleReview?.guidance}
+              {@const guidance = styleReview.guidance}
+              <p class="text-muted-foreground text-xs">
+                From a review of {guidance.reviewedEntryCount}
+                {guidance.reviewedEntryCount === 1 ? 'entry' : 'entries'}
+              </p>
+              {#if styleReview.patterns.length > 0}
+                <div class="space-y-2">
+                  <h4 class="text-sm font-semibold">Overused patterns</h4>
+                  <ul class="space-y-1.5">
+                    {#each styleReview.patterns as pattern, i (i)}
+                      <li class="text-sm">
+                        <div class="flex items-baseline justify-between gap-3">
+                          <span class="text-foreground/90">"{pattern.phrase}"</span>
+                          <span class="text-muted-foreground shrink-0 font-mono text-xs"
+                            >{pattern.frequency}× {pattern.severity}</span
+                          >
+                        </div>
+                        {#if pattern.alternatives.length > 0}
+                          <p class="text-muted-foreground pl-3 text-xs">
+                            → {pattern.alternatives.map((a) => `"${a}"`).join(', ')}
+                          </p>
+                        {/if}
+                      </li>
+                    {/each}
+                  </ul>
+                </div>
+              {/if}
+              {#if guidance.overallAssessment}
+                <div class="space-y-1">
+                  <h4 class="text-sm font-semibold">Overall assessment</h4>
+                  <p class="text-foreground/90 text-xs leading-relaxed">
+                    {guidance.overallAssessment}
+                  </p>
+                </div>
+              {/if}
+            {:else}
+              <p class="text-muted-foreground text-xs">
+                The reviewer did not provide a review for this response.
+              </p>
+            {/if}
+            {#if styleReview?.newerFailure}
+              <p class="text-xs text-amber-600 dark:text-amber-400">
+                The newest review failed: {styleReview.newerFailure}
+              </p>
+            {/if}
+          </div>
 
           <!--
             This panel is where lore management's cost is visible — the entry pinned into

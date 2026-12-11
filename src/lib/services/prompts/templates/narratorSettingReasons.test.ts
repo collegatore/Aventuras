@@ -68,6 +68,7 @@ describe('narratorSettingReasons', () => {
     })
     expect(result.styleReview).toContain('custom system prompt')
     expect(result.styleReview).toContain('{{ stylePatterns }}')
+    expect(result.styleReview).toContain('does not run for this story')
   })
 
   it('accepts the style patterns in the turn message', () => {
