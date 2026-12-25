@@ -1,0 +1,42 @@
+---
+summary: >-
+  Match lorebook twins exactly (same type; either name equal to the other's name or alias by
+  `termKey`), not with `services/duplicates/`.
+---
+
+# Lorebook twins are matched exactly
+
+## Context and Problem Statement
+
+The entry picker marks an entry that the story, another chosen lorebook or its own lorebook already
+has, and starts some of them unselected. What makes two entries twins?
+
+## Considered Options
+
+- No duplicate check
+- The fuzzy matcher behind the Duplicates window
+- An exact rule on type, names and aliases
+
+## Decision Outcome
+
+Chosen option: "An exact rule on type, names and aliases", because a match decides what is imported
+without the user looking at it. The Duplicates window can afford a fuzzy, transitive matcher: it
+only suggests groups for review. Here a false match would silently leave an entry out.
+
+- Twins have the same type, and the name of either equals the other's name or one of its aliases. An
+  item and a character called Ember are not twins.
+- Two entries that share only an alias are not twins: titles and nicknames repeat between people.
+- Twins inside one lorebook are marked but all start selected, since the author put them there. An
+  entry with a twin in the story or in another lorebook's selection starts unselected.
+- The mark follows the current selections: it goes when the twin elsewhere is unselected.
+- "Use this one" keeps one entry of the list it was opened from. When that replaces a story's entry,
+  the story's copy is set to Disabled, and only once the kept entry is imported and not itself
+  Disabled, so the story is never left without an active copy.
+- "Not a duplicate" clears one pair. Cancel discards it, and it is never stored with the story or
+  the Vault.
+
+### Consequences
+
+- Good, because every mark can be explained by a name the user can see.
+- Bad, because spelling variants ("Mara Venn", "Mara Ven") pass unmarked. The Duplicates window
+  finds those after the import.

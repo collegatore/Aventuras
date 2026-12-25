@@ -157,8 +157,9 @@ something to lose is a dialog.
 
 **Sheets stack only within one tool.** A confirmation opened from inside another modal, such as one
 in Settings or the pack question during a sync, is an action modal and so a dialog. A tool's own
-screens may be sheets over its sheet, as the sync sheet's filter, sort and item screens are: each
-continues the sheet's work and holds nothing to lose.
+screen may be a sheet over its sheet, as the sync sheet's item screen is: it continues the sheet's
+work and holds nothing to lose. Filters and sorts are menus:
+[list-filters-exclusive-or-overlapping](../decisions/2026-12-06-list-filters-exclusive-or-overlapping.md).
 
 ### Anomaly handlers
 
@@ -196,6 +197,9 @@ as the character editor's "Ask assistant", is an `alternative`: it sits left of 
 phone on a full-width row above them. The snippet gets `leaveFor(next)`, which asks the discard
 question first when the modal holds edits and then runs `next`, since leaving for the other route
 drops what was typed here.
+
+The one exception in the header is a live count:
+[action-modal-live-count](../decisions/2026-12-02-action-modal-live-count.md).
 
 A body more than 2.5 screens long, measured against the tallest it has been while open so a phone's
 keyboard does not show and hide them, gets chevron buttons floating at the bottom right of the body,
@@ -246,9 +250,9 @@ cannot live in the shell's one scroller.
 ### Not migrated yet
 
 These end in Cancel plus an action but are still assembled by hand: `LorebookExportModal`,
-`LorebookImportModal`, `LorebookVaultImportModal`, `ResummarizeModal`, `VaultExportModal`,
-`STChatImportModal`, and in `vault/prompts/` `CreatePackDialog`, `ImportPreviewDialog` and
-`TestVariablesModal`. Move one onto the shell when you are in it anyway.
+`LorebookVaultImportModal`, `ResummarizeModal`, `VaultExportModal`, `STChatImportModal`, and in
+`vault/prompts/` `CreatePackDialog`, `ImportPreviewDialog` and `TestVariablesModal`. Move one onto
+the shell when you are in it anyway.
 
 These are not Cancel plus one action, and stay as they are: `TimelineAnomaliesModal` (a list with
 Close), `TimelineReconciliationModal` (a multi-step wizard), the unsaved-changes question in

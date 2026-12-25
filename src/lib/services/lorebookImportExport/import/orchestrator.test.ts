@@ -10,6 +10,7 @@ vi.mock('../classify/classify', () => ({
 
 import { database } from '#lib/services/database.ts'
 import { classifyEntries } from '../classify/classify'
+import { chosenEntries } from '../selection'
 import { importEntries } from './orchestrator'
 
 function result(format: 'aventura' | 'sillytavern'): LorebookImportResult {
@@ -53,6 +54,24 @@ describe('lorebookImportExport / importEntries', () => {
     expect(saved.hiddenInfo).toBe('He drowned the coast.')
     expect(saved.loreManagementBlacklisted).toBe(true)
     expect(saved.state.type).toBe('character')
+  })
+
+  it('imports only the chosen entries, with their story-side fields and chosen mode', async () => {
+    const parsed = result('aventura')
+    parsed.entries.push({ ...parsed.entries[0], name: 'Mira' })
+    const entries = chosenEntries(parsed.entries, [0], ['never', 'keyword'])
+    const res = await importEntries(
+      { ...parsed, entries },
+      {
+        scope: { storyId: 'story-2', branchId: null },
+        useAIClassification: false,
+        storyMode: 'adventure',
+      },
+    )
+    expect(res.entries.map((e) => e.name)).toEqual(['Old Pell'])
+    expect(res.entries[0].injection.mode).toBe('never')
+    expect(res.entries[0].hiddenInfo).toBe('He drowned the coast.')
+    expect(res.entries[0].loreManagementBlacklisted).toBe(true)
   })
 
   it('classifies a SillyTavern lorebook when asked to', async () => {

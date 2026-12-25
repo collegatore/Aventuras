@@ -17,6 +17,18 @@ export function entryToVaultEntry(entry: Entry): VaultLorebookEntry {
   }
 }
 
+/** Lorebooks saved by older versions can lack fields the type promises. */
+export function vaultEntryToImported(entry: VaultLorebookEntry): ImportedEntry {
+  return {
+    ...entry,
+    description: entry.description ?? '',
+    keywords: entry.keywords ?? [],
+    aliases: entry.aliases ?? [],
+    injectionMode: entry.injectionMode ?? 'keyword',
+    priority: entry.priority ?? 100,
+  }
+}
+
 export function defaultEntryState(type: Entry['type']): Entry['state'] {
   switch (type) {
     case 'character':

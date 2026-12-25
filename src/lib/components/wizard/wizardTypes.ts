@@ -5,7 +5,7 @@
 import type { Wand2 } from '@lucide/svelte'
 import type { Genre, Tense } from '#lib/services/ai/wizard/index.ts'
 import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
-import type { POV, EntryType } from '#lib/types/index.ts'
+import type { POV, EntryType, EntryInjectionMode } from '#lib/types/index.ts'
 
 /**
  * An imported lorebook with its entries and metadata
@@ -14,6 +14,14 @@ export interface ImportedLorebookItem {
   id: string
   vaultId?: string // If imported from vault
   filename: string
+  /** The lorebook's or cloned story's own name, for badges and titles. */
+  name: string
+  /** Stated, since a missing `vaultId` cannot tell a cloned story's lorebook from a card's. */
+  source: 'vault' | 'card' | 'story'
+  /** Indices of the entries to import, in lorebook order. */
+  selected: number[]
+  /** Context Inclusion chosen for each entry. */
+  modes: EntryInjectionMode[]
   result: LorebookImportExport.LorebookImportResult
   entries: LorebookImportExport.ImportedEntry[]
   expanded: boolean

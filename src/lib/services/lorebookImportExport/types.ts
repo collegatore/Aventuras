@@ -41,6 +41,8 @@ export type LorebookImportResult = {
     totalEntries: number
     importedEntries: number
     skippedEntries: number
+    /** The file is an Aventuras export of an older major version. */
+    olderMajor?: boolean
   }
 }
 

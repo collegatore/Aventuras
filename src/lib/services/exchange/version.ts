@@ -1,6 +1,8 @@
 import { EXCHANGE_FORMAT_VERSION } from './types'
 
-export type VersionCheck = { ok: true; warning: string | null } | { ok: false; error: string }
+// ADR(older-major-exchange): an older major is accepted, and reported so a caller can warn.
+export type VersionCheck =
+  { ok: true; warning: string | null; olderMajor: boolean } | { ok: false; error: string }
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
 
@@ -26,7 +28,8 @@ export function checkFormatVersion(fileVersion: string): VersionCheck {
     return {
       ok: true,
       warning: `This file was written by a newer version of Aventuras (format ${fileVersion}). Fields this version does not know were ignored.`,
+      olderMajor: false,
     }
   }
-  return { ok: true, warning: null }
+  return { ok: true, warning: null, olderMajor: fileMajor < appMajor }
 }

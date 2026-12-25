@@ -79,7 +79,7 @@ export class SettingStore {
   async expandSetting(
     selectedGenre: Genre,
     customGenre: string,
-    importedEntries: LorebookImportExport.ImportedEntry[] = [],
+    contextEntries: LorebookImportExport.ImportedEntry[] = [],
     seedOverride?: string,
   ) {
     const seed = seedOverride ?? this.settingSeed
@@ -90,8 +90,8 @@ export class SettingStore {
 
     try {
       const lorebookContext =
-        importedEntries.length > 0
-          ? importedEntries.map((e) => ({
+        contextEntries.length > 0
+          ? contextEntries.map((e) => ({
               name: e.name,
               type: e.type,
               description: e.description,
@@ -123,7 +123,7 @@ export class SettingStore {
   async expandSettingFurther(
     selectedGenre: Genre,
     customGenre: string,
-    importedEntries: LorebookImportExport.ImportedEntry[] = [],
+    contextEntries: LorebookImportExport.ImportedEntry[] = [],
   ) {
     if (!this.expandedSetting || this.isRefiningSetting) return
 
@@ -132,8 +132,8 @@ export class SettingStore {
 
     try {
       const lorebookContext =
-        importedEntries.length > 0
-          ? importedEntries.map((e) => ({
+        contextEntries.length > 0
+          ? contextEntries.map((e) => ({
               name: e.name,
               type: e.type,
               description: e.description,

@@ -102,7 +102,9 @@
     onCancelChapterization,
   }: Props = $props()
 
-  const totalLorebookEntries = $derived(importedLorebooks.flatMap((lb) => lb.entries).length)
+  const totalLorebookEntries = $derived(
+    importedLorebooks.reduce((n, lb) => n + lb.selected.length, 0),
+  )
 
   const steps = $derived.by(() => {
     if (!isCreatingStory) return []

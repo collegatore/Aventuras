@@ -1,6 +1,6 @@
 <!--
-  The modal frame's header: the title alone, centred, on a tinted band that matches ModalFooter's,
-  so the two read as a frame around the body. See docs/development/ui-components.md.
+  The modal frame's header: the centred title, with at most a live count under it, on a tinted band
+  that matches ModalFooter's, so the two read as a frame around the body. See docs/development/ui-components.md.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
@@ -12,12 +12,13 @@
     title: string
     /** Only for a confirmation that warns, drawn before the title. */
     titleIcon?: Snippet
+    subtitle?: string
     /** Desktop only, for a modal with no Cancel to leave by. */
     closeButton?: boolean
     class?: string
   }
 
-  let { title, titleIcon, closeButton = false, class: className }: Props = $props()
+  let { title, titleIcon, subtitle, closeButton = false, class: className }: Props = $props()
   const { isMobile: sheet } = ResponsiveModal.getResponsiveModalContext()
 </script>
 
@@ -40,4 +41,7 @@
     {@render titleIcon?.()}
     {title}
   </ResponsiveModal.Title>
+  {#if subtitle}
+    <p class="text-muted-foreground truncate text-center text-sm">{subtitle}</p>
+  {/if}
 </ResponsiveModal.Header>

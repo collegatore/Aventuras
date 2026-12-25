@@ -1,23 +1,11 @@
 <script lang="ts">
-  import { onMount, untrack, type Snippet } from 'svelte'
-  import {
-    AlertTriangle,
-    ArrowUpDown,
-    ChevronLeft,
-    ChevronRight,
-    Loader2,
-    Search,
-  } from '@lucide/svelte'
+  import { onMount, untrack } from 'svelte'
+  import { AlertTriangle, ChevronLeft, ChevronRight, Loader2 } from '@lucide/svelte'
   import ActionModal from '#lib/components/shared/ActionModal.svelte'
   import { Button } from '#lib/components/ui/button/index.ts'
-  import FilterButton from '#lib/components/ui/filter-button.svelte'
+  import ListShowingNotice from '#lib/components/shared/ListShowingNotice.svelte'
+  import ListTools from '#lib/components/shared/ListTools.svelte'
   import { cn } from '#lib/utils/cn.ts'
-  import * as Popover from '#lib/components/ui/popover/index.ts'
-  import { createIsMobile } from '#lib/hooks/is-mobile.svelte.ts'
-  import { Input } from '#lib/components/ui/input/index.ts'
-  import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
-  import { Label } from '#lib/components/ui/label/index.ts'
-  import * as RadioGroup from '#lib/components/ui/radio-group/index.ts'
   import SyncDialog from './SyncDialog.svelte'
   import type { ExportTracking } from '#lib/services/export.ts'
   import type { PackBindingResolution } from '#lib/services/import/index.ts'
@@ -71,7 +59,6 @@
   }
 
   let { connection, self, tracking, resolvePack, onApplied, onDisconnect }: Props = $props()
-  const uid = $props.id()
 
   const SECTION_LABELS: Record<SyncSection, string> = {
     stories: 'Stories',
@@ -85,27 +72,22 @@
   const UNSETTLED =
     'Received, but the remote device changed it meanwhile, so it may still show as out of sync.'
 
-  type ListTool = 'filter' | 'sort'
-  const LIST_TOOLS: Record<ListTool, { label: string; title: string }> = {
-    filter: { label: 'Filter', title: 'Show' },
-    sort: { label: 'Sort', title: 'Sort by' },
-  }
-  const isMobile = createIsMobile()
-
-  const SORTS: readonly SyncSort[] = ['status', 'name', 'lastSynced', 'lastChanged']
-  const SORT_LABELS: Record<SyncSort, { label: string; hint: string }> = {
-    status: { label: 'Status', hint: 'Newer on either device first, in sync last' },
-    name: { label: 'Name', hint: 'A to Z' },
-    lastSynced: { label: 'Last synced', hint: 'With the remote device; never synced last' },
-    lastChanged: { label: 'Last changed', hint: 'Newest change on either device' },
-  }
+  const SORTS: { value: SyncSort; label: string; hint: string }[] = [
+    { value: 'status', label: 'Status', hint: 'Newer on either device first, in sync last' },
+    { value: 'name', label: 'Name', hint: 'A to Z' },
+    {
+      value: 'lastSynced',
+      label: 'Last synced',
+      hint: 'With the remote device; never synced last',
+    },
+    { value: 'lastChanged', label: 'Last changed', hint: 'Newest change on either device' },
+  ]
 
   let peer = $state<SyncPeer | null>(null)
   let rowsBySection = $state<Partial<Record<SyncSection, SyncRow[]>>>({})
   let section = $state<SyncSection | null>(null)
   let search = $state('')
   let prefs = $state<Partial<Record<SyncSection, SyncListPrefs>>>({})
-  let sheet = $state<ListTool | null>(null)
   let openRow = $state<SyncRow | null>(null)
   let packConfirm = $state<{ row: SyncRow; stories: number } | null>(null)
   /** What the pack question shows, kept through its close transition. */
@@ -224,20 +206,6 @@
     prefs[section] = { ...currentPrefs, ...change }
     void saveListPrefs($state.snapshot(prefs))
   }
-
-  function toggleStatus(status: SyncStatus, on: boolean) {
-    updatePrefs({
-      statuses: on
-        ? [...currentPrefs.statuses, status]
-        : currentPrefs.statuses.filter((s) => s !== status),
-    })
-  }
-
-  const isNeedsAction = $derived(
-    currentPrefs.statuses.length === NEEDS_ACTION.length &&
-      NEEDS_ACTION.every((s) => currentPrefs.statuses.includes(s)),
-  )
-  const isEverything = $derived(STATUS_ORDER.every((s) => currentPrefs.statuses.includes(s)))
 
   /** Runs one transfer, then re-reads both devices so the row shows its real status. */
   async function transfer(row: SyncRow, work: (name: SyncSection) => Promise<string | void>) {
@@ -431,20 +399,42 @@
     <h3 class="font-semibold">{SECTION_LABELS[section]}</h3>
   </div>
 
-  <div class="mb-2 flex items-center gap-2">
-    <div class="min-w-0 flex-1">
-      <Input
-        bind:value={search}
-        oninput={() => (held = null)}
-        leftIcon={Search}
-        class="h-10"
-        type="search"
-        aria-label="Search {SECTION_LABELS[section]}"
-        placeholder="Search {SECTION_LABELS[section].toLowerCase()}"
+  <div class="mb-2 space-y-2">
+    <ListTools
+      bind:search={
+        () => search,
+        (value) => {
+          search = value
+          held = null
+        }
+      }
+      subject={SECTION_LABELS[section].toLowerCase()}
+      filter={{
+        mode: 'exclusive',
+        presets: [
+          { label: 'Needs action', values: [...NEEDS_ACTION] },
+          { label: 'Everything', values: [...STATUS_ORDER] },
+        ],
+        options: STATUS_ORDER.map((status) => ({
+          value: status,
+          label: statusLabel(status),
+          count: counts[status],
+        })),
+      }}
+      bind:ticked={() => currentPrefs.statuses, (statuses) => updatePrefs({ statuses })}
+      filterActive={currentPrefs.statuses.length !== STATUS_ORDER.length}
+      sort={{ options: SORTS, reversible: true }}
+      bind:sortBy={() => currentPrefs.sort, (sort) => updatePrefs({ sort })}
+      bind:reversed={() => currentPrefs.reversed, (reversed) => updatePrefs({ reversed })}
+      sortActive={currentPrefs.sort !== DEFAULT_LIST_PREFS.sort || currentPrefs.reversed}
+    />
+    {#if view.hidden > 0}
+      <ListShowingNotice
+        shown={view.rows.length}
+        total={currentRows.length}
+        onClear={() => updatePrefs({ statuses: [...STATUS_ORDER] })}
       />
-    </div>
-    {@render listTool('filter', filterOptions)}
-    {@render listTool('sort', sortOptions)}
+    {/if}
   </div>
 
   <div class="divide-y">
@@ -481,124 +471,7 @@
       <p class="text-muted-foreground py-6 text-center text-sm">Nothing here.</p>
     {/each}
   </div>
-  {#if view.hidden > 0}
-    <button
-      class="text-muted-foreground hover:text-foreground mt-2 min-h-11 w-full text-left text-sm"
-      onclick={() => updatePrefs({ statuses: [...STATUS_ORDER] })}
-    >
-      {view.hidden} hidden by filter. Show everything.
-    </button>
-  {/if}
 {/if}
-
-{#snippet filterOptions()}
-  <div class="grid grid-cols-2 gap-2">
-    <Button
-      variant={isNeedsAction ? 'default' : 'outline'}
-      onclick={() => updatePrefs({ statuses: [...NEEDS_ACTION] })}
-    >
-      Needs action
-    </Button>
-    <Button
-      variant={isEverything ? 'default' : 'outline'}
-      onclick={() => updatePrefs({ statuses: [...STATUS_ORDER] })}
-    >
-      Everything
-    </Button>
-  </div>
-  <div class="divide-y">
-    {#each STATUS_ORDER as status, i (i)}
-      <Label for="{uid}-status-{status}" class="flex min-h-12 items-center gap-3 font-normal">
-        <Checkbox
-          id="{uid}-status-{status}"
-          checked={currentPrefs.statuses.includes(status)}
-          onCheckedChange={(on) => toggleStatus(status, on)}
-        />
-        <span class="flex-1">{statusLabel(status)}</span>
-        <span class="text-muted-foreground text-sm">{counts[status]}</span>
-      </Label>
-    {/each}
-  </div>
-{/snippet}
-
-{#snippet sortOptions()}
-  <RadioGroup.Root
-    value={currentPrefs.sort}
-    onValueChange={(value) => {
-      const sort = SORTS.find((s) => s === value)
-      if (sort) updatePrefs({ sort })
-    }}
-    class="gap-0 divide-y"
-  >
-    {#each SORTS as sort, i (i)}
-      <Label for="{uid}-sort-{sort}" class="flex min-h-14 items-center gap-3 font-normal">
-        <RadioGroup.Item value={sort} id="{uid}-sort-{sort}" />
-        <span class="flex flex-col">
-          <span>{SORT_LABELS[sort].label}</span>
-          <span class="text-muted-foreground text-xs">{SORT_LABELS[sort].hint}</span>
-        </span>
-      </Label>
-    {/each}
-  </RadioGroup.Root>
-  <Label for="{uid}-reversed" class="flex min-h-12 items-center gap-3 font-normal">
-    <Checkbox
-      id="{uid}-reversed"
-      checked={currentPrefs.reversed}
-      onCheckedChange={(reversed) => updatePrefs({ reversed })}
-    />
-    Reversed
-  </Label>
-{/snippet}
-
-<!-- A popover under its button on desktop, a sheet with Apply on a phone. -->
-{#snippet listTool(tool: ListTool, options: Snippet)}
-  {@const { label, title } = LIST_TOOLS[tool]}
-  {@const active =
-    tool === 'filter'
-      ? currentPrefs.statuses.length !== STATUS_ORDER.length
-      : currentPrefs.sort !== DEFAULT_LIST_PREFS.sort || currentPrefs.reversed}
-  {#if isMobile.current}
-    <FilterButton
-      class="size-10 shrink-0"
-      icon={tool === 'sort' ? ArrowUpDown : undefined}
-      {active}
-      {label}
-      onclick={() => (sheet = tool)}
-    />
-    <SyncDialog open={sheet === tool} onClose={() => (sheet = null)} {title}>
-      {@render options()}
-      {#snippet footer()}
-        <Button class={DIALOG_BUTTON} onclick={() => (sheet = null)}>Back</Button>
-      {/snippet}
-    </SyncDialog>
-  {:else}
-    <Popover.Root
-      bind:open={
-        () => sheet === tool,
-        (open) => {
-          if (open) sheet = tool
-          else if (sheet === tool) sheet = null
-        }
-      }
-    >
-      <Popover.Trigger>
-        {#snippet child({ props })}
-          <FilterButton
-            {...props}
-            class="size-10 shrink-0"
-            icon={tool === 'sort' ? ArrowUpDown : undefined}
-            {active}
-            {label}
-          />
-        {/snippet}
-      </Popover.Trigger>
-      <Popover.Content align="end" class="max-h-[60dvh] w-80 space-y-3 overflow-y-auto">
-        <p class="text-sm font-semibold">{title}</p>
-        {@render options()}
-      </Popover.Content>
-    </Popover.Root>
-  {/if}
-{/snippet}
 
 <SyncDialog open={!!openRow} onClose={() => (openRow = null)} title={openRow?.name ?? ''}>
   {#if openRow}

@@ -105,6 +105,39 @@ describe('lorebookImportExport / parse', () => {
     })
   })
 
+  it('imports an older major version in full and records it', () => {
+    const file = (formatVersion: string) =>
+      JSON.stringify({
+        format: EXCHANGE_FORMAT,
+        formatVersion,
+        entity: 'lorebook',
+        exportedAt: 1,
+        data: {
+          name: 'Ashfall Codex',
+          description: null,
+          tags: [],
+          favorite: false,
+          metadata: {},
+          entries: [
+            {
+              name: 'Tobin',
+              type: 'character',
+              description: 'Ferryman.',
+              keywords: [],
+              aliases: [],
+              injectionMode: 'keyword',
+              priority: 100,
+            },
+          ],
+        },
+      })
+    const older = parse(file('0.9.0'))
+    expect(older.success).toBe(true)
+    expect(older.entries).toHaveLength(1)
+    expect(older.metadata.olderMajor).toBe(true)
+    expect(parse(file(EXCHANGE_FORMAT_VERSION)).metadata.olderMajor).toBe(false)
+  })
+
   it('rejects a declared Aventuras export with an invalid payload instead of falling through', () => {
     const text = JSON.stringify({
       format: EXCHANGE_FORMAT,

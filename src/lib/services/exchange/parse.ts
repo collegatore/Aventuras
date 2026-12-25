@@ -83,7 +83,12 @@ export function classifyExchange<E extends ExchangeEntity>(
     data: payload.data,
   } as ExchangeDocument<E>
 
-  return { kind: 'exchange', document, warnings: version.warning ? [version.warning] : [] }
+  return {
+    kind: 'exchange',
+    document,
+    warnings: version.warning ? [version.warning] : [],
+    olderMajor: version.olderMajor,
+  }
 }
 
 /**

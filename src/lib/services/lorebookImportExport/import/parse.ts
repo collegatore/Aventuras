@@ -150,6 +150,7 @@ export function parse(jsonString: string): LorebookImportResult {
     }))
     result.metadata.totalEntries = data.entries.length
     result.metadata.importedEntries = data.entries.length
+    result.metadata.olderMajor = exchange.olderMajor
     result.success = true
     log('Parsed Aventura lorebook', { name: data.name, totalEntries: data.entries.length })
     return result

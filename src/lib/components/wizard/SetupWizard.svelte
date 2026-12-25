@@ -281,13 +281,13 @@
             wizard.setting.expandSetting(
               wizard.narrative.selectedGenre,
               wizard.narrative.customGenre,
-              wizard.narrative.importedEntries,
+              wizard.narrative.contextEntries,
             )}
           onExpandFurther={() =>
             wizard.setting.expandSettingFurther(
               wizard.narrative.selectedGenre,
               wizard.narrative.customGenre,
-              wizard.narrative.importedEntries,
+              wizard.narrative.contextEntries,
             )}
           onEditSetting={() => wizard.setting.editSetting()}
           onCancelEdit={() => wizard.setting.cancelSettingEdit()}
@@ -442,6 +442,8 @@
       {:else if wizard.currentStep === 6}
         <Step2Lorebook
           importedLorebooks={wizard.narrative.importedLorebooks}
+          notDuplicates={wizard.narrative.notDuplicates}
+          onChooseEntries={(id, picked) => wizard.narrative.chooseEntries(id, picked)}
           importError={wizard.narrative.importError}
           onSelectFromVault={(l) => wizard.narrative.addLorebookFromVault(l)}
           onRemoveLorebook={(id) => wizard.narrative.removeLorebook(id)}

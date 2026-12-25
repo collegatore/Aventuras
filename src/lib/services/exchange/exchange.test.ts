@@ -224,7 +224,25 @@ describe('exchange / card-only importers', () => {
 
 describe('exchange / version', () => {
   it('accepts the current version silently', () => {
-    expect(checkFormatVersion(EXCHANGE_FORMAT_VERSION)).toEqual({ ok: true, warning: null })
+    expect(checkFormatVersion(EXCHANGE_FORMAT_VERSION)).toEqual({
+      ok: true,
+      warning: null,
+      olderMajor: false,
+    })
+  })
+
+  it('accepts an older major while the payload validates, and says so', () => {
+    expect(checkFormatVersion('0.9.0')).toEqual({ ok: true, warning: null, olderMajor: true })
+    expect(checkFormatVersion('1.9.0')).toMatchObject({ ok: true, olderMajor: false })
+
+    const doc = wrapExchange('character', characterToExchange(character))
+    const older = { ...doc, formatVersion: '0.9.0' }
+    expect(parseExchange(JSON.stringify(older), 'character')).toMatchObject({
+      kind: 'exchange',
+      olderMajor: true,
+    })
+    const broken = { ...older, data: { ...doc.data, name: 7 } }
+    expect(parseExchange(JSON.stringify(broken), 'character').kind).toBe('invalid')
   })
 
   it('accepts a newer minor with a warning and ignores unknown fields', () => {

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { ui } from '#lib/stores/ui.svelte.ts'
   import { story } from '#lib/stores/story.svelte.ts'
-  import type { VaultLorebook } from '#lib/types/index.ts'
+  import type { Entry, VaultLorebook } from '#lib/types/index.ts'
   import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
   import UniversalVaultBrowser from '#lib/components/vault/UniversalVaultBrowser.svelte'
   import * as ResponsiveModal from '#lib/components/ui/responsive-modal/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
-  import { Archive, Loader2 } from '@lucide/svelte'
+  import { Archive } from '@lucide/svelte'
+  import LorebookEntryPicker, { type PickedEntries } from './LorebookEntryPicker.svelte'
+  import { disableStoryCopies } from './storyCopies.ts'
 
   interface Props {
     open: boolean
@@ -16,28 +18,53 @@
   let { open, onClose }: Props = $props()
 
   let importing = $state(false)
+  /** The lorebook being chosen from, with the story's entries as they were when it was clicked. */
+  let picking = $state.raw<{
+    lorebook: VaultLorebook
+    entries: LorebookImportExport.ImportedEntry[]
+    storyEntries: Entry[]
+    places: LorebookImportExport.EntryPlace[]
+  } | null>(null)
 
-  async function handleSelectLorebook(lorebook: VaultLorebook) {
+  function handleSelectLorebook(lorebook: VaultLorebook) {
     if (!story.currentStory || importing) return
+    const entries = lorebook.entries.map(LorebookImportExport.vaultEntryToImported)
+    const storyEntries = story.lorebookEntries
+    picking = {
+      lorebook,
+      entries,
+      storyEntries,
+      places: LorebookImportExport.storyImportPlaces(
+        { id: lorebook.id, name: lorebook.name, entries },
+        storyEntries,
+      ),
+    }
+  }
+
+  async function handleImport(picked: PickedEntries) {
+    const scope = story.currentScope
+    if (!picking || !scope || importing) return
+    const { lorebook, entries, storyEntries } = picking
     importing = true
     try {
-      const importedEntries = lorebook.entries.map((e) => ({
-        ...e,
-        description: e.description ?? '',
-        keywords: e.keywords ?? [],
-        aliases: e.aliases ?? [],
-        injectionMode: e.injectionMode ?? ('keyword' as const),
-        priority: e.priority ?? 100,
-      }))
-
-      const entries = LorebookImportExport.convertToEntries(importedEntries, 'import')
-      const count = await story.addLorebookEntries(entries)
-
+      const chosen = LorebookImportExport.chosenEntries(
+        entries,
+        picked.selections[lorebook.id],
+        picked.modes,
+      )
+      const count = await story.addLorebookEntries(
+        LorebookImportExport.convertToEntries(chosen, 'import'),
+      )
       ui.showToast(
         `Imported ${count} entr${count === 1 ? 'y' : 'ies'} from "${lorebook.name}"`,
         'info',
       )
+      picking = null
       onClose()
+      await disableStoryCopies(
+        picked.storyCopies.map((i) => storyEntries[i].id),
+        scope,
+      )
     } catch (error) {
       ui.showToast(error instanceof Error ? error.message : 'Failed to import lorebook', 'error')
     } finally {
@@ -64,18 +91,11 @@
     </ResponsiveModal.Header>
 
     <div class="flex-1 overflow-y-auto px-6 py-4">
-      {#if importing}
-        <div class="flex items-center justify-center gap-2 py-12">
-          <Loader2 class="h-5 w-5 animate-spin" />
-          <span class="text-muted-foreground text-sm">Importing entries...</span>
-        </div>
-      {:else}
-        <UniversalVaultBrowser
-          type="lorebook"
-          onSelect={handleSelectLorebook}
-          onNavigateToVault={handleNavigateToVault}
-        />
-      {/if}
+      <UniversalVaultBrowser
+        type="lorebook"
+        onSelect={handleSelectLorebook}
+        onNavigateToVault={handleNavigateToVault}
+      />
     </div>
 
     <ResponsiveModal.Footer class="border-t px-6 py-3">
@@ -83,3 +103,15 @@
     </ResponsiveModal.Footer>
   </ResponsiveModal.Content>
 </ResponsiveModal.Root>
+
+{#if picking}
+  <LorebookEntryPicker
+    mode="story"
+    placeId={picking.lorebook.id}
+    entries={picking.entries}
+    places={picking.places}
+    busy={importing}
+    onConfirm={(picked) => void handleImport(picked)}
+    onCancel={() => (picking = null)}
+  />
+{/if}

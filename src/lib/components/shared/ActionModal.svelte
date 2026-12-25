@@ -4,10 +4,10 @@
   See docs/development/ui-components.md.
 -->
 <script lang="ts">
-  import { onDestroy, untrack, type Component, type Snippet } from 'svelte'
+  import { onDestroy, tick, untrack, type Component, type Snippet } from 'svelte'
   import { fade } from 'svelte/transition'
   import { MediaQuery } from 'svelte/reactivity'
-  import { Trash2 } from '@lucide/svelte'
+  import { ChevronLeft, Trash2 } from '@lucide/svelte'
   import * as ResponsiveModal from '#lib/components/ui/responsive-modal/index.ts'
   import { setTextareaUncapped } from '#lib/components/ui/textarea/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
@@ -47,6 +47,8 @@
     /** Once the modal has finished closing, for a caller that unmounts it then. */
     onClosed?: () => void
     title: string
+    /** One line that counts what the body selects, updated live. ADR(action-modal-live-count) */
+    subtitle?: string
     description?: string | Snippet
     /** Only for a confirmation that warns, drawn before the title. */
     titleIcon?: Snippet
@@ -55,6 +57,14 @@
      * It gets `leaveFor`, which asks before discarding edits and then runs what it is given.
      */
     alternative?: Snippet<[leaveFor: (next: () => void) => void]>
+    /**
+     * Covers the whole modal, under a Back button, while given: for text read in full. Escape and
+     * an outside click close it instead of the modal.
+     */
+    overlay?: Snippet
+    onOverlayClose?: () => void
+    /** Takes the focus back when the overlay closes. */
+    overlayTrigger?: HTMLElement | null
     /** The body; a confirmation whose description says it all has none. */
     children?: Snippet
     action: Action
@@ -78,9 +88,13 @@
     onCancel,
     onClosed,
     title,
+    subtitle,
     description,
     titleIcon,
     alternative,
+    overlay,
+    onOverlayClose,
+    overlayTrigger,
     children,
     action,
     cancelLabel,
@@ -106,6 +120,7 @@
   let wasOpen = untrack(() => open)
   let timer: ReturnType<typeof setTimeout> | null = null
   let frame = $state<HTMLDivElement | null>(null)
+  let overlayBack = $state<HTMLButtonElement | null>(null)
   /** Scrolls on a phone, where the buttons scroll with the body. */
   let outerScroller = $state<HTMLDivElement | null>(null)
   /** Scrolls from 768px up, between the pinned header and buttons. */
@@ -303,11 +318,25 @@
       cancelWhileBusy,
       dirty,
       questionOpen: question.open,
+      overlayOpen: !!overlay,
     })
     if (outcome === 'ask') void askThen(discardQuestion, leave)
     else if (outcome === 'closeQuestion') question.answer(false)
+    else if (outcome === 'closeOverlay') onOverlayClose?.()
     else if (outcome === 'close') leave()
   }
+
+  // The body under the overlay is inert, so the focus has to be moved out and back by hand.
+  let overlayShown = false
+  $effect(() => {
+    if (!!overlay === overlayShown) return
+    overlayShown = !!overlay
+    const trigger = untrack(() => overlayTrigger)
+    void tick().then(() => {
+      const target = overlayShown ? overlayBack : trigger?.isConnected ? trigger : frame
+      target?.focus({ preventScroll: true })
+    })
+  })
 
   async function askThen(asked: Question, then: () => void) {
     if (await question.ask(asked)) then()
@@ -385,6 +414,8 @@
       compact ? 'max-w-md md:w-fit' : { md: 'max-w-md', lg: 'max-w-lg', '2xl': 'max-w-2xl' }[size],
       // Inset from a phone's edges, where the dialog would otherwise run full width.
       'w-[calc(100%-2rem)] rounded-lg',
+      // Room to read in when the body under the overlay is short.
+      overlay && 'min-h-[min(28rem,var(--modal-max-height))]',
       // Held near the top on a phone when it has a text field, so the keyboard shortening the
       // screen does not move it; only its bottom edge comes up, and the content scrolls. The
       // input selector is `INPUT`.
@@ -405,13 +436,14 @@
       bind:this={frame}
       tabindex="-1"
       class="flex min-h-0 flex-1 flex-col outline-none"
-      inert={question.open}
+      inert={question.open || !!overlay}
     >
       <!-- The description opens the body, where wrapping reads well. A compact modal's text adds
            no width of its own (`w-0 min-w-full`): it wraps to the buttons'. -->
       <ModalHeader
         {title}
         {titleIcon}
+        {subtitle}
         class={compact ? 'wrap-anywhere md:w-0 md:min-w-full' : undefined}
       />
 
@@ -482,6 +514,22 @@
         />
       </div>
     </div>
+
+    {#if overlay}
+      <div class="bg-background absolute inset-0 z-30 flex flex-col gap-3 rounded-[inherit] p-4">
+        <Button
+          variant="text"
+          size="sm"
+          class="h-8 w-fit px-1 text-xs"
+          bind:ref={overlayBack}
+          onclick={() => onOverlayClose?.()}
+        >
+          <ChevronLeft class="size-4" />
+          Back
+        </Button>
+        {@render overlay()}
+      </div>
+    {/if}
 
     <DiscardConfirm {question} />
   </ResponsiveModal.Content>

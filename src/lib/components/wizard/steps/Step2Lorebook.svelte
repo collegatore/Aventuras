@@ -8,6 +8,14 @@
     X,
     BookOpen,
   } from '@lucide/svelte'
+  import LorebookEntryPicker, {
+    type PickedEntries,
+  } from '#lib/components/lorebook/LorebookEntryPicker.svelte'
+  import {
+    choiceSummaries,
+    lorebookPlaces,
+    selectedEntries,
+  } from '#lib/stores/wizard/lorebookItems.ts'
   import UniversalVaultBrowser from '#lib/components/vault/UniversalVaultBrowser.svelte'
   import type { EntryType, VaultLorebook } from '#lib/types/index.ts'
   import type { ImportedLorebookItem } from '../wizardTypes'
@@ -19,11 +27,12 @@
   import { Button, buttonVariants } from '#lib/components/ui/button/index.ts'
   import { Badge } from '#lib/components/ui/badge/index.ts'
   import { Progress } from '#lib/components/ui/progress/index.ts'
-  import { ScrollArea } from '#lib/components/ui/scroll-area/index.ts'
   import { cn } from '#lib/utils/cn.ts'
 
   interface Props {
     importedLorebooks: ImportedLorebookItem[]
+    notDuplicates: string[]
+    onChooseEntries: (id: string, picked: PickedEntries) => void
     importError: string | null
     onSelectFromVault: (lorebook: VaultLorebook) => void
     onRemoveLorebook: (id: string) => void
@@ -34,6 +43,8 @@
 
   let {
     importedLorebooks,
+    notDuplicates,
+    onChooseEntries,
     importError,
     onSelectFromVault,
     onRemoveLorebook,
@@ -48,7 +59,11 @@
   )
 
   // Combined summary for display
-  const importedEntries = $derived(importedLorebooks.flatMap((lb) => lb.entries))
+  const importedEntries = $derived(selectedEntries(importedLorebooks))
+  const summaries = $derived(choiceSummaries(importedLorebooks, notDuplicates))
+
+  let choosingId = $state<string | null>(null)
+  const choosing = $derived(importedLorebooks.find((lb) => lb.id === choosingId))
 
   const importSummary = $derived.by(() => {
     if (importedLorebooks.length === 0) return null
@@ -210,12 +225,12 @@
                     {/if}
                   </div>
                 {:else}
-                  <div class="text-muted-foreground flex items-center gap-2 text-xs">
-                    <span>{lorebook.entries.length} entries</span>
+                  <div class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
+                    <span>{summaries[lorebook.id]}</span>
                     {#if !lorebook.expanded}
                       <span class="text-muted-foreground/30">•</span>
                       <span class="truncate opacity-70">
-                        {Object.entries(getTypeCounts(lorebook.entries))
+                        {Object.entries(getTypeCounts(selectedEntries([lorebook])))
                           .filter(([, c]) => c > 0)
                           .map(([t, c]) => `${c} ${t}`)
                           .join(', ')}
@@ -244,7 +259,7 @@
               <div class="bg-muted/30 border-t p-3">
                 <!-- Stats Grid -->
                 <div class="flex flex-wrap gap-2">
-                  {#each Object.entries(getTypeCounts(lorebook.entries)) as [type, count] (type)}
+                  {#each Object.entries(getTypeCounts(selectedEntries( [lorebook] ))) as [type, count] (type)}
                     {#if count > 0}
                       <Badge variant="outline" class="bg-background/50 gap-2 px-2.5 font-normal">
                         <span class={cn('shrink-0', getTypeColor(type as EntryType))}>●</span>
@@ -255,41 +270,16 @@
                   {/each}
                 </div>
 
-                <div class="flex items-center justify-between pt-2 pb-1">
-                  <h4 class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                    Preview
-                  </h4>
-                </div>
-
-                <ScrollArea class="bg-background h-45 w-full rounded-md border">
-                  <div class="space-y-1 p-2">
-                    {#each lorebook.entries.slice(0, 10) as entry, i (i)}
-                      <div
-                        class="hover:bg-muted/50 flex items-center gap-2 rounded-sm p-2 text-sm transition-colors"
-                      >
-                        <Badge
-                          variant="outline"
-                          class="bg-muted/20 h-5 shrink-0 px-1.5 text-[10px] font-normal"
-                        >
-                          <span class={getTypeColor(entry.type)}>{entry.type}</span>
-                        </Badge>
-                        <span class="flex-1 truncate text-xs font-medium sm:text-sm">
-                          {entry.name}
-                        </span>
-                        {#if entry.keywords.length > 0}
-                          <span class="text-muted-foreground max-w-100 truncate text-[10px]">
-                            {entry.keywords.slice(0, 3).join(', ')}
-                          </span>
-                        {/if}
-                      </div>
-                    {/each}
-                    {#if lorebook.entries.length > 10}
-                      <div class="text-muted-foreground bg-muted/20 py-2 text-center text-xs">
-                        + {lorebook.entries.length - 10} more entries
-                      </div>
-                    {/if}
-                  </div>
-                </ScrollArea>
+                {#if lorebook.source !== 'card'}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    class="mt-3"
+                    onclick={() => (choosingId = lorebook.id)}
+                  >
+                    Choose entries
+                  </Button>
+                {/if}
 
                 {#if lorebook.result.warnings.length > 0}
                   <Alert.Root variant="destructive" class="py-2">
@@ -336,4 +326,19 @@
       </Card.Root>
     {/if}
   </div>
+{/if}
+
+{#if choosing}
+  <LorebookEntryPicker
+    mode="wizard"
+    placeId={choosing.id}
+    entries={choosing.entries}
+    places={lorebookPlaces(importedLorebooks)}
+    pairs={notDuplicates}
+    onConfirm={(picked) => {
+      if (choosingId) onChooseEntries(choosingId, picked)
+      choosingId = null
+    }}
+    onCancel={() => (choosingId = null)}
+  />
 {/if}

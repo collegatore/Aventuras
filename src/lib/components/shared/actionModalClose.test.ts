@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { decideClose, type CloseSource, type CloseState } from './actionModalClose'
 
-const idle: CloseState = { busy: false, cancelWhileBusy: false, dirty: false, questionOpen: false }
+const idle: CloseState = {
+  busy: false,
+  cancelWhileBusy: false,
+  dirty: false,
+  questionOpen: false,
+  overlayOpen: false,
+}
 const OWN_EXITS: CloseSource[] = ['cancel', 'escape', 'outside']
 
 describe('decideClose', () => {
@@ -45,5 +51,11 @@ describe('decideClose', () => {
     expect(decideClose('escape', asking)).toBe('closeQuestion')
     expect(decideClose('outside', asking)).toBe('closeQuestion')
     expect(decideClose('cancel', asking)).toBe('ignore')
+  })
+
+  it('closes only the overlay, without asking, and the question before it', () => {
+    const reading = { ...idle, dirty: true, overlayOpen: true }
+    for (const source of OWN_EXITS) expect(decideClose(source, reading)).toBe('closeOverlay')
+    expect(decideClose('escape', { ...reading, questionOpen: true })).toBe('closeQuestion')
   })
 })

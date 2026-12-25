@@ -17,6 +17,14 @@ import type {
   ImageGenerationMode,
 } from '#lib/types/index.ts'
 import type { ImportedLorebookItem } from '#lib/components/wizard/wizardTypes.ts'
+import type { PickedEntries } from '#lib/components/lorebook/LorebookEntryPicker.svelte'
+import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
+import {
+  applyPicked,
+  contextEntries,
+  selectedEntries,
+  startingChoice,
+} from '#lib/stores/wizard/lorebookItems.ts'
 import type { GeneratedOpening } from '#lib/services/ai/sdk/index.ts'
 import { ContextBuilder } from '#lib/services/context/index.ts'
 import {
@@ -35,6 +43,8 @@ export class NarrativeStore {
 
   // Step 2: Lorebook
   importedLorebooks = $state<ImportedLorebookItem[]>([])
+  /** Entries marked "Not a duplicate" of each other. */
+  notDuplicates = $state<string[]>([])
   importError = $state<string | null>(null)
 
   // Step 3: Genre
@@ -82,7 +92,8 @@ export class NarrativeStore {
   openingReceivesStart = $state<boolean | null>(null)
 
   // Derived
-  importedEntries = $derived(this.importedLorebooks.flatMap((lb) => lb.entries))
+  importedEntries = $derived(selectedEntries(this.importedLorebooks))
+  contextEntries = $derived(contextEntries(this.importedEntries))
 
   generatedOpeningDisplay = $derived(this.generatedOpeningTranslated ?? this.generatedOpening)
 
@@ -121,9 +132,7 @@ export class NarrativeStore {
 
   // Lorebook Actions
   addLorebookFromVault(vaultLorebook: VaultLorebook) {
-    const entries = vaultLorebook.entries.map((e) => ({
-      ...e,
-    }))
+    const entries = vaultLorebook.entries.map(LorebookImportExport.vaultEntryToImported)
 
     // Ensure metadata matches LorebookImportResult structure
     const baseMetadata = vaultLorebook.metadata || {
@@ -147,9 +156,11 @@ export class NarrativeStore {
     this.appendLorebook(
       {
         vaultId: vaultLorebook.id,
+        name: vaultLorebook.name,
         filename: `${vaultLorebook.name} (from Vault)`,
         expanded: true,
       },
+      'vault',
       entries,
       metadata,
     )
@@ -157,14 +168,17 @@ export class NarrativeStore {
 
   /** The lorebook of the story a template was made from. */
   addStoryLorebook(storyTitle: string, entries: ImportedLorebookItem['entries']) {
-    this.appendLorebook({ filename: `${storyTitle} (from story)`, expanded: false }, entries, {
-      format: 'aventura',
-      totalEntries: entries.length,
-    })
+    this.appendLorebook(
+      { name: storyTitle, filename: `${storyTitle} (from story)`, expanded: false },
+      'story',
+      entries,
+      { format: 'aventura', totalEntries: entries.length },
+    )
   }
 
   private appendLorebook(
-    item: Pick<ImportedLorebookItem, 'filename' | 'vaultId' | 'expanded'>,
+    item: Pick<ImportedLorebookItem, 'name' | 'filename' | 'vaultId' | 'expanded'>,
+    from: ImportedLorebookItem['source'],
     entries: ImportedLorebookItem['entries'],
     source: Pick<ImportedLorebookItem['result']['metadata'], 'format' | 'totalEntries'>,
   ) {
@@ -173,6 +187,7 @@ export class NarrativeStore {
       ...this.importedLorebooks,
       {
         ...item,
+        ...startingChoice(from, entries, this.importedLorebooks),
         id: crypto.randomUUID(),
         result: { success: true, entries, errors: [], warnings: [], metadata },
         entries,
@@ -182,9 +197,15 @@ export class NarrativeStore {
 
   removeLorebook(id: string) {
     this.importedLorebooks = this.importedLorebooks.filter((lb) => lb.id !== id)
+    this.notDuplicates = LorebookImportExport.pairsWithout(this.notDuplicates, id)
     if (this.importedLorebooks.length === 0) {
       this.importError = null
     }
+  }
+
+  chooseEntries(id: string, picked: PickedEntries) {
+    this.importedLorebooks = applyPicked(this.importedLorebooks, id, picked)
+    this.notDuplicates = picked.pairs
   }
 
   toggleLorebookExpanded(id: string) {
@@ -195,6 +216,7 @@ export class NarrativeStore {
 
   clearAllLorebooks() {
     this.importedLorebooks = []
+    this.notDuplicates = []
     this.importError = null
   }
 
@@ -254,8 +276,8 @@ export class NarrativeStore {
     this.manualOpeningText = ''
 
     const lorebookContext =
-      this.importedEntries.length > 0
-        ? this.importedEntries.map((e) => ({
+      this.contextEntries.length > 0
+        ? this.contextEntries.map((e) => ({
             name: e.name,
             type: e.type,
             description: e.description,
@@ -291,8 +313,8 @@ export class NarrativeStore {
     this.openingError = null
 
     const lorebookContext =
-      this.importedEntries.length > 0
-        ? this.importedEntries.map((e) => ({
+      this.contextEntries.length > 0
+        ? this.contextEntries.map((e) => ({
             name: e.name,
             type: e.type,
             description: e.description,

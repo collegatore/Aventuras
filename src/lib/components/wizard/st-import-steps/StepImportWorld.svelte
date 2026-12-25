@@ -17,6 +17,14 @@
   import { Label } from '#lib/components/ui/label/index.ts'
   import { Badge } from '#lib/components/ui/badge/index.ts'
   import { ScrollArea } from '#lib/components/ui/scroll-area/index.ts'
+  import LorebookEntryPicker, {
+    type PickedEntries,
+  } from '#lib/components/lorebook/LorebookEntryPicker.svelte'
+  import {
+    choiceSummaries,
+    lorebookPlaces,
+    selectedEntries,
+  } from '#lib/stores/wizard/lorebookItems.ts'
   import UniversalVaultBrowser from '#lib/components/vault/UniversalVaultBrowser.svelte'
   import type { ExpandedSetting } from '#lib/services/ai/sdk/index.ts'
   import type { EntryType, VaultLorebook } from '#lib/types/index.ts'
@@ -29,6 +37,8 @@
     isExpandingSetting: boolean
     settingError: string | null
     importedLorebooks: ImportedLorebookItem[]
+    notDuplicates: string[]
+    onChooseEntries: (id: string, picked: PickedEntries) => void
     onSettingSeedChange: (v: string) => void
     onUseAsIs: () => void
     onExpandSetting: () => void
@@ -43,6 +53,8 @@
     isExpandingSetting,
     settingError,
     importedLorebooks,
+    notDuplicates,
+    onChooseEntries,
     onSettingSeedChange,
     onUseAsIs,
     onExpandSetting,
@@ -53,7 +65,11 @@
 
   let showVaultBrowser = $state(false)
 
-  const importedEntries = $derived(importedLorebooks.flatMap((lb) => lb.entries))
+  const importedEntries = $derived(selectedEntries(importedLorebooks))
+  const summaries = $derived(choiceSummaries(importedLorebooks, notDuplicates))
+
+  let choosingId = $state<string | null>(null)
+  const choosing = $derived(importedLorebooks.find((lb) => lb.id === choosingId))
   const importedVaultIds = $derived(
     importedLorebooks.map((lb) => lb.vaultId).filter((id): id is string => !!id),
   )
@@ -172,7 +188,7 @@
                     />
                     <span class="text-sm font-medium">{lorebook.filename}</span>
                     <Badge variant="outline" class="text-xs">
-                      {lorebook.entries.length} entries
+                      {summaries[lorebook.id]}
                     </Badge>
                   </div>
                   <Button
@@ -189,7 +205,7 @@
                 <Collapsible.Content>
                   <div class="border-t p-3">
                     <div class="flex flex-wrap gap-2">
-                      {#each Object.entries(getTypeCounts(lorebook.entries)) as [type, count] (type)}
+                      {#each Object.entries(getTypeCounts(selectedEntries( [lorebook] ))) as [type, count] (type)}
                         {#if count > 0}
                           <Badge
                             variant="secondary"
@@ -200,6 +216,17 @@
                         {/if}
                       {/each}
                     </div>
+                    <!-- ADR(entries-from-aventuras-lorebooks): the card's own lorebook imports whole. -->
+                    {#if lorebook.source !== 'card'}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        class="mt-3"
+                        onclick={() => (choosingId = lorebook.id)}
+                      >
+                        Choose entries
+                      </Button>
+                    {/if}
                   </div>
                 </Collapsible.Content>
               </div>
@@ -210,3 +237,18 @@
     {/if}
   </div>
 </div>
+
+{#if choosing}
+  <LorebookEntryPicker
+    mode="wizard"
+    placeId={choosing.id}
+    entries={choosing.entries}
+    places={lorebookPlaces(importedLorebooks)}
+    pairs={notDuplicates}
+    onConfirm={(picked) => {
+      if (choosingId) onChooseEntries(choosingId, picked)
+      choosingId = null
+    }}
+    onCancel={() => (choosingId = null)}
+  />
+{/if}

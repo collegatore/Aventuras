@@ -81,6 +81,12 @@ export interface ExchangeDocument<E extends ExchangeEntity = ExchangeEntity> {
 }
 
 export type ExchangeParseResult<E extends ExchangeEntity> =
-  | { kind: 'exchange'; document: ExchangeDocument<E>; warnings: string[] }
+  | {
+      kind: 'exchange'
+      document: ExchangeDocument<E>
+      warnings: string[]
+      /** Written by an older major version, whose payload still validates. */
+      olderMajor: boolean
+    }
   | { kind: 'invalid'; error: string }
   | { kind: 'external' }

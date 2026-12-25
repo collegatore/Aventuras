@@ -18,10 +18,13 @@ export { classifyEntries } from './classify/classify'
 
 // Import operations
 export { parse } from './import/parse'
-export { convertToEntries, entryToVaultEntry } from './import/convert'
+export { convertToEntries, entryToVaultEntry, vaultEntryToImported } from './import/convert'
 export { previewLorebook, groupEntriesByType, getImportSummary } from './import/preview'
 export { extractEmbeddedLorebook } from './import/embedded'
 export { importEntries } from './import/orchestrator'
+
+// Choosing entries
+export * from './selection'
 
 // Export operations
 export { exportLorebook } from './export/write'

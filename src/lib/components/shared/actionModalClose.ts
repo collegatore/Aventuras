@@ -8,6 +8,8 @@ export type CloseOutcome =
   | 'ask'
   /** The question layer closes; the modal stays as it was. */
   | 'closeQuestion'
+  /** The overlay closes; the modal stays as it was. */
+  | 'closeOverlay'
   /** The modal closes. */
   | 'close'
 
@@ -20,9 +22,12 @@ export interface CloseState {
   dirty: boolean
   /** The discard or removal question is showing. */
   questionOpen: boolean
+  /** A surface covers the modal, its buttons included. */
+  overlayOpen: boolean
 }
 
 export function decideClose(source: CloseSource, state: CloseState): CloseOutcome {
+  if (state.overlayOpen && !state.questionOpen) return 'closeOverlay'
   if (state.busy && !state.cancelWhileBusy) return 'ignore'
   // Cancel sits under the question, which makes the modal behind it inert.
   if (state.questionOpen) return source === 'cancel' ? 'ignore' : 'closeQuestion'

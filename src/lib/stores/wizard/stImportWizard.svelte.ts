@@ -12,6 +12,13 @@ import { CharacterCardImport } from '#lib/services/characterCardImport/index.ts'
 import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
 import { replaceUserPlaceholders } from '#lib/components/wizard/wizardTypes.ts'
 import type { ImportedLorebookItem } from '#lib/components/wizard/wizardTypes.ts'
+import type { PickedEntries } from '#lib/components/lorebook/LorebookEntryPicker.svelte'
+import {
+  applyPicked,
+  contextEntries,
+  selectedEntries,
+  startingChoice,
+} from '#lib/stores/wizard/lorebookItems.ts'
 import type {
   StoryMode,
   POV,
@@ -121,6 +128,8 @@ export class STImportWizardStore {
   isExpandingSetting = $state(false)
   settingError = $state<string | null>(null)
   importedLorebooks = $state<ImportedLorebookItem[]>([])
+  /** Entries marked "Not a duplicate" of each other. */
+  notDuplicates = $state<string[]>([])
 
   // Step 5: Writing Style & Chat Options
   selectedMode = $state<StoryMode>('adventure')
@@ -169,7 +178,11 @@ export class STImportWizardStore {
   }
 
   get importedEntries() {
-    return this.importedLorebooks.flatMap((lb) => lb.entries)
+    return selectedEntries(this.importedLorebooks)
+  }
+
+  get contextEntries() {
+    return contextEntries(this.importedEntries)
   }
 
   get openingText(): string {
@@ -476,7 +489,9 @@ export class STImportWizardStore {
       ...this.importedLorebooks,
       {
         id: crypto.randomUUID(),
+        name: this.embeddedLorebookData.name,
         filename: this.embeddedLorebookData.name,
+        ...startingChoice('card', this.embeddedLorebookData.result.entries, this.importedLorebooks),
         result: this.embeddedLorebookData.result,
         entries: this.embeddedLorebookData.result.entries,
         expanded: false,
@@ -564,8 +579,8 @@ export class STImportWizardStore {
 
     try {
       const lorebookContext =
-        this.importedEntries.length > 0
-          ? this.importedEntries.map((e) => ({
+        this.contextEntries.length > 0
+          ? this.contextEntries.map((e) => ({
               name: e.name,
               type: e.type,
               description: e.description,
@@ -589,7 +604,7 @@ export class STImportWizardStore {
   }
 
   addLorebookFromVault(vaultLorebook: VaultLorebook) {
-    const entries = vaultLorebook.entries.map((e) => ({ ...e }))
+    const entries = vaultLorebook.entries.map(LorebookImportExport.vaultEntryToImported)
 
     const baseMetadata = vaultLorebook.metadata || {
       format: 'aventura' as const,
@@ -614,7 +629,9 @@ export class STImportWizardStore {
       {
         id: crypto.randomUUID(),
         vaultId: vaultLorebook.id,
+        name: vaultLorebook.name,
         filename: vaultLorebook.name,
+        ...startingChoice('vault', entries, this.importedLorebooks),
         result: {
           success: true,
           entries,
@@ -630,6 +647,12 @@ export class STImportWizardStore {
 
   removeLorebook(id: string) {
     this.importedLorebooks = this.importedLorebooks.filter((lb) => lb.id !== id)
+    this.notDuplicates = LorebookImportExport.pairsWithout(this.notDuplicates, id)
+  }
+
+  chooseEntries(id: string, picked: PickedEntries) {
+    this.importedLorebooks = applyPicked(this.importedLorebooks, id, picked)
+    this.notDuplicates = picked.pairs
   }
 
   toggleLorebookExpanded(id: string) {

@@ -121,6 +121,8 @@ is rejected with a message that says to update the app. There is no feature-hist
 because at 1.0.0 it would be empty; the first 1.1.0 that adds a field adds the warning for files
 that predate it.
 
+An older major is accepted: [older-major-exchange](../decisions/2026-12-02-older-major-exchange.md).
+
 Support for a shipped version must not be removed in a patch rollback: users may hold such files.
 
 ## What happened to the old formats

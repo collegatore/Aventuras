@@ -49,9 +49,10 @@
   open={true}
   onCancel={onClose}
   title="Create a chapter"
-  description={entries.length > 0
-    ? `The chapter will include ${selectedIndex + 1} of ${entries.length} entries.`
+  subtitle={entries.length > 0
+    ? `${selectedIndex + 1} of ${entries.length} entries included`
     : undefined}
+  description="Select where to end this chapter. All entries up to and including the selected entry will be summarized."
   action={{
     label: 'Create',
     icon: BookPlus,
@@ -70,10 +71,6 @@
   }}
   size="lg"
 >
-  <p class="text-muted-foreground text-sm">
-    Select where to end this chapter. All entries up to and including the selected entry will be
-    summarized.
-  </p>
   {#if entries.length === 0}
     <div class="text-muted-foreground flex h-40 items-center justify-center">
       No entries available for chapter creation.
