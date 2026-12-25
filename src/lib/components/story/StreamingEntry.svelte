@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ui } from '#lib/stores/ui.svelte.ts'
   import { story } from '#lib/stores/story.svelte.ts'
-  import { BookOpen, Volume2, Pencil, Trash2 } from '@lucide/svelte'
+  import { BookOpen, Bug } from '@lucide/svelte'
+  import { Button } from '#lib/components/ui/button/index.ts'
   import { parseStoryMarkdown } from '#lib/utils/markdown.ts'
   import ReasoningBlock from './ReasoningBlock.svelte'
   import { settings } from '#lib/stores/settings.svelte.ts'
@@ -122,21 +123,20 @@
       </button>
     {/if}
 
-    <!-- Spacer to push buttons to the right -->
+    <!-- Spacer to push the button to the right -->
     <div class="flex-1"></div>
 
-    <!-- Placeholder for action buttons (invisible, reserves space to match StoryEntry) -->
-    <div class="invisible flex items-center gap-0.5">
-      <span class="inline-flex h-7 w-7 items-center justify-center">
-        <Volume2 class="h-4 w-4" />
-      </span>
-      <span class="inline-flex h-7 w-7 items-center justify-center">
-        <Pencil class="h-4 w-4" />
-      </span>
-      <span class="inline-flex h-7 w-7 items-center justify-center">
-        <Trash2 class="h-4 w-4" />
-      </span>
-    </div>
+    <!-- As tall as StoryEntry's toolbar, so the row does not jump when that card takes over. -->
+    <Button
+      variant="text"
+      size="icon"
+      class="text-muted-foreground hover:text-foreground h-7 w-7 shrink-0"
+      title="Show context"
+      aria-label="Show context"
+      onclick={() => ui.openCurrentResponseContext()}
+    >
+      <Bug class="h-4 w-4" />
+    </Button>
   </div>
 
   <!-- Activity report. Above the content on purpose: it keeps one place on screen while the

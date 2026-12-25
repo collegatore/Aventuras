@@ -1,0 +1,66 @@
+---
+summary:
+  'Show what one narration was given from its own record, never from current data or another turn;
+  controls that act on the story now appear only for the current turn.'
+tags: []
+scope: [src/lib/components/debug, src/lib/services/responseContext]
+---
+
+# The Response Context window shows one narration's own record
+
+## Context and Problem Statement
+
+The window showing what the narrator was given read the last retrieval from memory and the style
+review from the last saved narration. While a turn ran, after a failed one and after a branch
+switch, those belonged to different turns, and no earlier narration's context could be opened. Each
+narration already stores its retrieved rows and its review status, but not the injected text. What
+should the window show, and for which narration?
+
+## Considered Options
+
+- The last turn only, from memory (the status quo)
+- One narration at a time, from its own record, with the injected text kept for the session
+- The same, with the injected text stored on every narration
+- The same, with an old narration's text rebuilt from the current lorebook and world state
+
+## Decision Outcome
+
+Chosen option: "One narration at a time, from its own record, with the injected text kept for the
+session", because it answers for any narration without growing the story.
+
+- **The record.** A turn's record is keyed by its narration ID, which exists before streaming starts
+  and which the saved narration keeps. It lasts as long as the turn's activity report
+  (`RETAINED_TURNS`). Without one, the window shows the rows and review status in the narration's
+  metadata and says the text was not kept.
+- **No substitutes.** A turn still retrieving, one that retrieved nothing and one with nothing
+  recorded are each reported as such. None falls back to another narration.
+- **Controls.** The row controls, Duplicates and Run lore management act on the story as it is now:
+
+  | The window shows                              | Controls        |
+  | --------------------------------------------- | --------------- |
+  | The turn in progress                          | shown, disabled |
+  | The latest narration, while a turn is running | shown, disabled |
+  | The latest narration, with no turn running    | shown, enabled  |
+  | An older narration                            | not shown       |
+
+  They are disabled rather than hidden during a turn, with a visible line saying why: hidden, they
+  would be nowhere in the app for that time. A lorebook row whose entry no longer exists has none.
+
+### Consequences
+
+- Good, because an old narration still shows what was included and why after its entries are edited,
+  renamed or deleted.
+- Bad, because the exact text is gone after a restart, and for all but the most recent turns.
+- Known limitation, only with the experimental Lightweight Branches on: a lorebook row can lose its
+  controls although its entry still exists. Editing an inherited entry replaces it with an override
+  under a new ID, whose `overridesId` names the original entry. `liveLorebookEntry` follows one such
+  edit. When the recorded entry was itself an override, edited again on a further branch, nothing
+  links the two. It takes branches without their own full copy of the entries (`snapshotComplete`
+  unset), and the next response records the new ID. Recording the original ID in the retrieval
+  snapshot would close it. Not tested in the running app.
+
+## More Information
+
+- **Storing the text** would add several KB per narration to the database, exports and sync.
+- **Rebuilding it** could show text the narrator never saw: the lorebook and world state hold only
+  their present state.
