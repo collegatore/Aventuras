@@ -22,6 +22,7 @@ import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.t
 import {
   applyPicked,
   contextEntries,
+  removeLorebookItem,
   selectedEntries,
   startingChoice,
 } from '#lib/stores/wizard/lorebookItems.ts'
@@ -196,7 +197,7 @@ export class NarrativeStore {
   }
 
   removeLorebook(id: string) {
-    this.importedLorebooks = this.importedLorebooks.filter((lb) => lb.id !== id)
+    this.importedLorebooks = removeLorebookItem(this.importedLorebooks, id, this.notDuplicates)
     this.notDuplicates = LorebookImportExport.pairsWithout(this.notDuplicates, id)
     if (this.importedLorebooks.length === 0) {
       this.importError = null

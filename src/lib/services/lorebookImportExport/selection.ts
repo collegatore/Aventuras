@@ -219,8 +219,25 @@ export type UseThisOne =
       selections: Record<string, number[]>
       unselected: number
       disablesStoryCopy: boolean
+      /** `ref` is a story's copy that an entry outside the list would have disabled. */
+      releasesStoryCopy: boolean
       kept: KeptEntry[]
     }
+
+/** Leaves the story's `copy` enabled: whatever was kept over it, or only `by`. */
+export function releaseStoryCopy(
+  kept: readonly KeptEntry[],
+  copy: number,
+  by?: EntryRef,
+): KeptEntry[] {
+  return kept
+    .map((entry) =>
+      by && !sameRef(entry.ref, by)
+        ? entry
+        : { ...entry, storyCopies: entry.storyCopies.filter((index) => index !== copy) },
+    )
+    .filter((entry) => entry.storyCopies.length > 0)
+}
 
 /** Selects `ref` and drops the rest of `list`, the twin list it was opened from. */
 export function useThisOne(
@@ -249,7 +266,18 @@ export function useThisOne(
   const alreadyKept = kept.find((entry) => sameRef(entry.ref, ref))?.storyCopies ?? []
   const disablesStoryCopy = storyCopies.some((copy) => !alreadyKept.includes(copy))
 
-  if (isInUse(ctx, ref) && dropped.length === 0 && !disablesStoryCopy) {
+  // Twins are not transitive, so an entry outside the list can have been kept over this story copy.
+  const outside = kept.filter((entry) => !list.some((other) => sameRef(other, entry.ref)))
+  const releasesStoryCopy =
+    place.kind === 'story' &&
+    outside.some(
+      (entry) =>
+        entry.storyCopies.includes(ref.index) &&
+        isInUse(ctx, entry.ref) &&
+        placeOf(ctx, entry.ref).modes[entry.ref.index] !== 'never',
+    )
+
+  if (isInUse(ctx, ref) && dropped.length === 0 && !disablesStoryCopy && !releasesStoryCopy) {
     return { blocked: 'unchanged' }
   }
 
@@ -266,12 +294,13 @@ export function useThisOne(
     )
   }
 
-  const stillKept = kept.filter((entry) => !list.some((other) => sameRef(other, entry.ref)))
+  const stillKept = place.kind === 'story' ? releaseStoryCopy(outside, ref.index) : outside
   return {
     blocked: null,
     selections,
     unselected: dropped.length,
     disablesStoryCopy,
+    releasesStoryCopy,
     kept: storyCopies.length > 0 ? [...stillKept, { ref, storyCopies }] : stillKept,
   }
 }

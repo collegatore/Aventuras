@@ -29,6 +29,8 @@ only suggests groups for review. Here a false match would silently leave an entr
 - Twins inside one lorebook are marked but all start selected, since the author put them there. An
   entry with a twin in the story or in another lorebook's selection starts unselected.
 - The mark follows the current selections: it goes when the twin elsewhere is unselected.
+- In a wizard, a card's lorebook that joins later unselects its twins in the others, and removing a
+  lorebook selects the entries that only it kept out, so neither leaves two copies or none.
 - "Use this one" keeps one entry of the list it was opened from. When that replaces a story's entry,
   the story's copy is set to Disabled, and only once the kept entry is imported and not itself
   Disabled, so the story is never left without an active copy.

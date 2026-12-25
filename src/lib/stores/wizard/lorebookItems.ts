@@ -2,8 +2,16 @@ import type { ImportedLorebookItem } from '#lib/components/wizard/wizardTypes.ts
 import type { PickedEntries } from '#lib/components/lorebook/LorebookEntryPicker.svelte'
 import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
 
-const { buildTwinIndex, chosenEntries, disabledCount, initialSelection, leftOut, lorebookModes } =
-  LorebookImportExport
+const {
+  buildTwinIndex,
+  chosenEntries,
+  disabledCount,
+  initialSelection,
+  isInUse,
+  leftOut,
+  lorebookModes,
+  twinsOf,
+} = LorebookImportExport
 
 export function lorebookPlaces(items: ImportedLorebookItem[]): LorebookImportExport.EntryPlace[] {
   return items.map((item) => ({
@@ -30,6 +38,46 @@ export function startingChoice(
         : initialSelection(entries, lorebookPlaces(items)),
     modes: lorebookModes(entries),
   }
+}
+
+/** Adds a card's lorebook, whose entries are always imported, so twins chosen before it give way. */
+export function addCardLorebook(
+  items: ImportedLorebookItem[],
+  card: ImportedLorebookItem,
+): ImportedLorebookItem[] {
+  const places = lorebookPlaces([card])
+  return [
+    ...items.map((item) => {
+      if (item.source === 'card') return item
+      const free = new Set(initialSelection(item.entries, places))
+      return { ...item, selected: item.selected.filter((i) => free.has(i)) }
+    }),
+    card,
+  ]
+}
+
+/** Removes a lorebook, and selects the entries it alone kept out as duplicates. */
+export function removeLorebookItem(
+  items: ImportedLorebookItem[],
+  id: string,
+  pairs: string[],
+): ImportedLorebookItem[] {
+  const index = buildTwinIndex(lorebookPlaces(items))
+  let current = items
+  for (const item of items) {
+    if (item.id === id || item.source === 'card') continue
+    // Rebuilt for each lorebook, so of several with the same twin only the first takes its place.
+    const ctx = { places: lorebookPlaces(current), index, pairs }
+    const freed = item.entries.flatMap((_, i) => {
+      if (item.selected.includes(i)) return []
+      const inUse = twinsOf(ctx, { place: item.id, index: i }).filter((twin) => isInUse(ctx, twin))
+      return inUse.length > 0 && inUse.every((twin) => twin.place === id) ? [i] : []
+    })
+    if (freed.length === 0) continue
+    const selected = [...item.selected, ...freed].sort((a, b) => a - b)
+    current = current.map((other) => (other.id === item.id ? { ...other, selected } : other))
+  }
+  return current.filter((item) => item.id !== id)
 }
 
 export function selectedEntries(items: ImportedLorebookItem[]): ImportedLorebookItem['entries'] {

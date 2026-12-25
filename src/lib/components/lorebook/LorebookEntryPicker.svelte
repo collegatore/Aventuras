@@ -43,6 +43,7 @@
     entryAt,
     pairKey,
     placeName,
+    releaseStoryCopy,
     sameRef,
     setVisibleMode,
     stateName,
@@ -197,7 +198,9 @@
 
   function markNotDuplicate() {
     if (!reading) return
-    pairs = [...pairs, pairKey(reading.list[0], reading.ref)]
+    const { ref, list } = reading
+    pairs = [...pairs, pairKey(list[0], ref)]
+    if (ref.place === STORY_PLACE) kept = releaseStoryCopy(kept, ref.index, list[0])
     reading = null
   }
 
@@ -225,16 +228,17 @@
   }
 
   function askedDescription({ ref, result }: NonNullable<typeof asked>): string {
-    const { unselected, disablesStoryCopy } = result
+    const { unselected, disablesStoryCopy, releasesStoryCopy } = result
     const parts = [
       unselected > 0
         ? `${unselected} other selected ${unselected === 1 ? 'entry' : 'entries'} will be unselected.`
-        : disablesStoryCopy
+        : disablesStoryCopy || releasesStoryCopy
           ? ''
           : `${entryAt(ctx, ref).name} will be selected; no other copy is.`,
       disablesStoryCopy
         ? "The story's copy will be set to Disabled in Context Inclusion when you import."
         : '',
+      releasesStoryCopy ? "The story's copy will no longer be set to Disabled." : '',
     ]
     return parts.filter(Boolean).join(' ')
   }

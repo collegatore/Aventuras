@@ -11,6 +11,7 @@ import {
   leftOut,
   pairKey,
   pairsWithout,
+  releaseStoryCopy,
   setVisibleMode,
   storyCopiesToDisable,
   twinsOf,
@@ -235,6 +236,31 @@ describe('useThisOne', () => {
     const enabledCopy = context([place('a', [entry('Tobin')]), story([entry('Tobin')])])
     const kept = [{ ref: ref('a'), storyCopies: [0] }]
     expect(useThisOne(enabledCopy, ref('a'), list, kept)).toEqual({ blocked: 'unchanged' })
+  })
+
+  it('releases a story copy that an entry outside the list was kept over', () => {
+    const ctx = context([
+      place('a', [entry('Tobin'), entry('Captain')], { selected: [0] }),
+      story([entry('Captain Tobin', 'character', ['Tobin', 'Captain'])]),
+    ])
+    const list = [ref('a', 1), ...twinsOf(ctx, ref('a', 1))]
+    expect(list).toEqual([ref('a', 1), ref('story')])
+    const kept = [{ ref: ref('a', 0), storyCopies: [0] }]
+    const result = acted(useThisOne(ctx, ref('story'), list, kept))
+    expect(result).toMatchObject({ unselected: 0, releasesStoryCopy: true, kept: [] })
+    expect(useThisOne(ctx, ref('story'), list, result.kept)).toEqual({ blocked: 'unchanged' })
+  })
+
+  it('releases a story copy from one kept entry, leaving its other copies and other entries', () => {
+    const kept = [
+      { ref: ref('a', 0), storyCopies: [0, 1] },
+      { ref: ref('a', 1), storyCopies: [0] },
+    ]
+    expect(releaseStoryCopy(kept, 0, ref('a', 0))).toEqual([
+      { ref: ref('a', 0), storyCopies: [1] },
+      { ref: ref('a', 1), storyCopies: [0] },
+    ])
+    expect(releaseStoryCopy(kept, 0, ref('a', 1))).toEqual([kept[0]])
   })
 
   it('disables the story copy only while the kept entry is selected and not Disabled', () => {

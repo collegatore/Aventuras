@@ -14,8 +14,10 @@ import { replaceUserPlaceholders } from '#lib/components/wizard/wizardTypes.ts'
 import type { ImportedLorebookItem } from '#lib/components/wizard/wizardTypes.ts'
 import type { PickedEntries } from '#lib/components/lorebook/LorebookEntryPicker.svelte'
 import {
+  addCardLorebook,
   applyPicked,
   contextEntries,
+  removeLorebookItem,
   selectedEntries,
   startingChoice,
 } from '#lib/stores/wizard/lorebookItems.ts'
@@ -485,18 +487,15 @@ export class STImportWizardStore {
     )
     if (alreadyAdded) return
 
-    this.importedLorebooks = [
-      ...this.importedLorebooks,
-      {
-        id: crypto.randomUUID(),
-        name: this.embeddedLorebookData.name,
-        filename: this.embeddedLorebookData.name,
-        ...startingChoice('card', this.embeddedLorebookData.result.entries, this.importedLorebooks),
-        result: this.embeddedLorebookData.result,
-        entries: this.embeddedLorebookData.result.entries,
-        expanded: false,
-      },
-    ]
+    this.importedLorebooks = addCardLorebook(this.importedLorebooks, {
+      id: crypto.randomUUID(),
+      name: this.embeddedLorebookData.name,
+      filename: this.embeddedLorebookData.name,
+      ...startingChoice('card', this.embeddedLorebookData.result.entries, this.importedLorebooks),
+      result: this.embeddedLorebookData.result,
+      entries: this.embeddedLorebookData.result.entries,
+      expanded: false,
+    })
   }
 
   // === Step 3: Characters ===
@@ -646,7 +645,7 @@ export class STImportWizardStore {
   }
 
   removeLorebook(id: string) {
-    this.importedLorebooks = this.importedLorebooks.filter((lb) => lb.id !== id)
+    this.importedLorebooks = removeLorebookItem(this.importedLorebooks, id, this.notDuplicates)
     this.notDuplicates = LorebookImportExport.pairsWithout(this.notDuplicates, id)
   }
 
