@@ -1,13 +1,14 @@
 <script lang="ts">
   import { ui } from '#lib/stores/ui.svelte.ts'
   import { story } from '#lib/stores/story.svelte.ts'
-  import { BookOpen, Bug } from '@lucide/svelte'
+  import { BookOpen, Quote, MilestoneIcon } from '@lucide/svelte'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { parseStoryMarkdown } from '#lib/utils/markdown.ts'
   import ReasoningBlock from './ReasoningBlock.svelte'
   import { settings } from '#lib/stores/settings.svelte.ts'
   import { replacePicTagsWithPlaceholders } from '#lib/utils/inlineImageParser.ts'
   import { storyImageMode } from '#lib/utils/image.ts'
+  import { nextEntryNumber } from '#lib/utils/storyNavigation.ts'
   import { activity } from '#lib/stores/activity.svelte.ts'
   import { formatDuration, turnDuration } from '#lib/services/activity/index.ts'
   import ActivitySummary from './ActivitySummary.svelte'
@@ -66,7 +67,7 @@
 
 <!-- Streaming content container -->
 <div
-  class="border-border border-l-muted-foreground/40 animate-fade-in rounded-lg border border-l-4 px-4 pt-3 pb-4 shadow-sm {story.currentBgImage
+  class="border-border border-l-muted-foreground/40 animate-fade-in @container rounded-lg border border-l-4 px-4 pt-3 pb-4 shadow-sm {story.currentBgImage
     ? 'bg-card/60 backdrop-blur-md'
     : 'bg-card'}"
 >
@@ -108,7 +109,7 @@
       >
         {contentTokens}
       </span>
-      <span class="text-muted-foreground ml-0.5">tokens</span>
+      <span class="text-muted-foreground ml-0.5 hidden @min-[28rem]:inline">tokens</span>
     </span>
 
     {#if activeTurn}
@@ -123,6 +124,14 @@
       </button>
     {/if}
 
+    <!-- As on StoryEntry's header, where the saved entry carries the same number. -->
+    {#if settings.uiSettings.showEntryNumberAndTime}
+      <div class="flex shrink-0 items-center gap-1 text-[12px] leading-4 tabular-nums">
+        <MilestoneIcon class="text-muted-foreground h-4 w-4 shrink-0" />
+        <span class="text-foreground">{nextEntryNumber(story.entries)}</span>
+      </div>
+    {/if}
+
     <!-- Spacer to push the button to the right -->
     <div class="flex-1"></div>
 
@@ -135,7 +144,7 @@
       aria-label="Show context"
       onclick={() => ui.openCurrentResponseContext()}
     >
-      <Bug class="h-4 w-4" />
+      <Quote class="h-4 w-4" />
     </Button>
   </div>
 

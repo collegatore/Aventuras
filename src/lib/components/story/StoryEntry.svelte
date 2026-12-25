@@ -42,7 +42,7 @@
     MoreVertical,
     MilestoneIcon,
     CornerLeftUp,
-    Bug,
+    Quote,
   } from '@lucide/svelte'
   import { aiService } from '#lib/services/ai/index.ts'
   import { aiTTSService } from '#lib/services/ai/utils/TTSService.ts'
@@ -1596,20 +1596,19 @@
               <p class="text-foreground mb-2 text-sm font-medium">Response info</p>
               {@render responseInfoRows()}
               {#if showContextItem}
-                <div class="border-border mt-2 border-t pt-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    class="h-7 w-full justify-start gap-2 px-2 text-xs"
-                    onclick={() => {
-                      infoOpen = false
-                      ui.openResponseContext(entry.id)
-                    }}
-                  >
-                    <Bug class="h-3.5 w-3.5" />
-                    Show context
-                  </Button>
-                </div>
+                <!-- No divider: it belongs to the response info above it. -->
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  class="mt-1.5 h-7 w-full justify-start gap-2 px-2 text-xs"
+                  onclick={() => {
+                    infoOpen = false
+                    ui.openResponseContext(entry.id)
+                  }}
+                >
+                  <Quote class="h-3.5 w-3.5" />
+                  Show context
+                </Button>
               {/if}
             </Popover.Content>
           </Popover.Root>
@@ -1863,9 +1862,8 @@
               </DropdownMenu.Group>
             {/if}
             {#if showContextItem}
-              <DropdownMenu.Separator />
               <DropdownMenu.Item onclick={() => ui.openResponseContext(entry.id)}>
-                <Bug class="h-4 w-4" />
+                <Quote class="h-4 w-4" />
                 Show context
               </DropdownMenu.Item>
             {/if}

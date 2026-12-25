@@ -10,7 +10,7 @@
     unlocksWithTurn,
     type ContextSource,
   } from '#lib/services/responseContext/index.ts'
-  import { entryNumber } from '#lib/utils/storyNavigation.ts'
+  import { entryNumber, nextEntryNumber } from '#lib/utils/storyNavigation.ts'
   import {
     positionsToTurns,
     splitTier1,
@@ -69,9 +69,8 @@
   const title = $derived.by(() => {
     if (narrationId === null) return 'Response Context'
     const saved = story.entries.find((e) => e.id === narrationId)
-    const last = story.entries.at(-1)
     // A turn in progress has no position yet; it is saved after the last entry.
-    const number = saved ? entryNumber(saved) : last ? entryNumber(last) + 1 : 1
+    const number = saved ? entryNumber(saved) : nextEntryNumber(story.entries)
     return `Response Context · Entry ${number}`
   })
 
