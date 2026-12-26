@@ -12,6 +12,7 @@
     Filter,
     ArrowUpDown,
     Archive,
+    FileJson,
   } from '@lucide/svelte'
   import LorebookEntryCard from './LorebookEntryCard.svelte'
 
@@ -277,37 +278,56 @@
             variant="outline"
             size="icon"
             disabled={isLoreManagementActive}
-            title="Vault"
+            aria-label="Import entries"
+            title={isLoreManagementActive
+              ? 'Import disabled during lore management'
+              : 'Import entries'}
           >
-            <Archive class="h-4 w-4" />
+            <Download class="h-4 w-4" />
           </Button>
         {/snippet}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuLabel>Vault</DropdownMenuLabel>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Import entries</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onclick={onImportFromVault}>
-          <Download class="mr-2 h-4 w-4" />
-          Import from Vault
+          <Archive class="mr-2 h-4 w-4" />
+          From Vault
         </DropdownMenuItem>
-        <DropdownMenuItem onclick={onSaveToVault} disabled={story.lorebookEntries.length === 0}>
-          <Upload class="mr-2 h-4 w-4" />
-          Save to Vault
+        <DropdownMenuItem onclick={() => ui.openLorebookImport()}>
+          <FileJson class="mr-2 h-4 w-4" />
+          From file
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-    <Button
-      variant="outline"
-      size="icon"
-      onclick={() => ui.openLorebookImport()}
-      disabled={isLoreManagementActive}
-      title={isLoreManagementActive ? 'Import disabled during lore management' : 'Import from file'}
-    >
-      <Download class="h-4 w-4" />
-    </Button>
-    <Button variant="outline" size="icon" onclick={() => ui.openLorebookExport()} title="Export">
-      <Upload class="h-4 w-4" />
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger>
+        {#snippet child({ props })}
+          <Button
+            {...props}
+            variant="outline"
+            size="icon"
+            disabled={story.lorebookEntries.length === 0}
+            aria-label="Export entries"
+            title={story.lorebookEntries.length === 0 ? 'No entries to export' : 'Export entries'}
+          >
+            <Upload class="h-4 w-4" />
+          </Button>
+        {/snippet}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Export entries</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onclick={onSaveToVault} disabled={isLoreManagementActive}>
+          <Archive class="mr-2 h-4 w-4" />
+          To Vault
+        </DropdownMenuItem>
+        <DropdownMenuItem onclick={() => ui.openLorebookExport()}>
+          <FileJson class="mr-2 h-4 w-4" />
+          To file
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
     {#if story.lorebookEntries.length > 0 && !isLoreManagementActive}
       <Button
         variant="outline"
