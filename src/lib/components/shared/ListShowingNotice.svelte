@@ -5,13 +5,16 @@
   interface Props {
     shown: number
     total: number
-    onClear: () => void
+    /** Absent while nothing is filtered, for a list that keeps the line so nothing moves. */
+    onClear?: () => void
   }
 
   let { shown, total, onClear }: Props = $props()
 </script>
 
 <p class="text-muted-foreground text-sm">
-  Showing {shown} of {total} ·
-  <Button variant="link" class="h-auto p-0" onclick={onClear}>Clear filters</Button>
+  Showing {shown} of {total}
+  {#if onClear}
+    · <Button variant="link" class="h-auto p-0" onclick={onClear}>Clear filters</Button>
+  {/if}
 </p>

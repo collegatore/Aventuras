@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { EntryInjectionMode, EntryType } from '#lib/types/index.ts'
 import {
-  DEFAULT_ENTRY_FILTER,
   badgeFor,
   buildTwinIndex,
   chosenEntries,
   disabledCount,
+  entryFilterActive,
   initialSelection,
   isTwin,
   leftOut,
@@ -315,13 +315,13 @@ describe('visibleEntries', () => {
   const modes: EntryInjectionMode[] = ['never', 'never', 'never', 'keyword']
   const query = (over: Partial<EntryListQuery> = {}): EntryListQuery => ({
     search: '',
-    filter: DEFAULT_ENTRY_FILTER,
+    filter: [],
     sort: 'lorebook',
     reversed: false,
     ...over,
   })
   const list = (over: Partial<EntryListQuery> = {}) =>
-    visibleEntries(entries, modes, query(over), (index) => index === 0 || index === 2)
+    visibleEntries(entries, modes, [0, 1], query(over), (index) => index === 0 || index === 2)
 
   it('shows everything by default', () => {
     expect(list()).toEqual([0, 1, 2, 3])
@@ -332,7 +332,22 @@ describe('visibleEntries', () => {
   })
 
   it('narrows to duplicates of one type', () => {
-    expect(list({ filter: ['item', 'always', 'keyword', 'never', 'duplicates'] })).toEqual([2])
+    expect(list({ filter: ['item', 'duplicates'] })).toEqual([2])
+  })
+
+  it('narrows to selected or unselected entries, and to their duplicates', () => {
+    expect(list({ filter: ['selected'] })).toEqual([0, 1])
+    expect(list({ filter: ['unselected'] })).toEqual([2, 3])
+    expect(list({ filter: ['unselected', 'duplicates'] })).toEqual([2])
+  })
+
+  it('treats a group with every option ticked as off', () => {
+    const everyMode: EntryListQuery['filter'] = ['always', 'keyword', 'never']
+    expect(list({ filter: everyMode })).toEqual([0, 1, 2, 3])
+    expect(entryFilterActive(everyMode)).toBe(false)
+    expect(entryFilterActive([])).toBe(false)
+    expect(entryFilterActive([...everyMode, 'item'])).toBe(true)
+    expect(entryFilterActive(['duplicates'])).toBe(true)
   })
 
   it('searches the description too, regardless of case', () => {

@@ -34,7 +34,6 @@
   let entryTimeEntryId = $state<string | null>(null)
   /** Reference points whose recorded times are unfolded. An array, not a Set: runes want one. */
   let expanded = $state<string[]>([])
-  // Opt-in: nothing ticked is no filter at all, rather than a filter that hides everything.
   let filterAnchors = $state(false)
   let filterNatural = $state(false)
   let showCheckpoints = $state(false)
@@ -143,7 +142,8 @@
     return rowsForCheckpoints
   })
 
-  const filtered = $derived(filterAnchors || filterNatural)
+  // Every reference point is one or the other, so both ticked hides nothing, like neither.
+  const filtered = $derived(filterAnchors !== filterNatural)
   // Either qualifies, so a point that is both stays visible while either box is ticked.
   const shown = $derived.by(() => {
     const points = filtered

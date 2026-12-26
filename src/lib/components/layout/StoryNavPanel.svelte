@@ -7,7 +7,7 @@
     checkpointDeletionBlocker,
     entryNumber,
     filterLandmarks,
-    LANDMARK_FILTER_GROUPS,
+    landmarkFilterActive,
     canCreateCheckpointAt,
     jumpToEntry,
     resolveEntryByNumber,
@@ -52,9 +52,9 @@
   } from '@lucide/svelte'
 
   const FILTER_OPTIONS: { group: LandmarkFilterGroup; label: string }[] = [
-    { group: 'firstLast', label: 'Show first and last entry' },
-    { group: 'chapters', label: 'Show chapter borders' },
-    { group: 'checkpoints', label: 'Show checkpoints' },
+    { group: 'firstLast', label: 'First and last entry' },
+    { group: 'chapters', label: 'Chapter borders' },
+    { group: 'checkpoints', label: 'Checkpoints' },
   ]
 
   /**
@@ -130,9 +130,7 @@
     }
   })
 
-  const filtered = $derived(
-    LANDMARK_FILTER_GROUPS.some((group) => !ui.navFilter[group]) || (showSnapshots && tracking),
-  )
+  const filtered = $derived(landmarkFilterActive(ui.navFilter) || (showSnapshots && tracking))
 
   const landmarks = $derived.by(() => {
     const shown = filterLandmarks(landmarkList.landmarks, ui.navFilter)
@@ -382,13 +380,16 @@
               {#each FILTER_OPTIONS as option (option.group)}
                 <DropdownMenu.CheckboxItem
                   checked={ui.navFilter[option.group]}
-                  onCheckedChange={(checked) => void ui.setNavFilter(option.group, checked)}
+                  onCheckedChange={(checked) =>
+                    void ui.setNavFilter({ ...ui.navFilter, [option.group]: checked })}
                   closeOnSelect={false}
                 >
                   {option.label}
                 </DropdownMenu.CheckboxItem>
               {/each}
               {#if tracking}
+                <!-- Below the line because it adds rows, where the boxes above narrow them. -->
+                <DropdownMenu.Separator />
                 <DropdownMenu.CheckboxItem
                   checked={showSnapshots}
                   onCheckedChange={(checked) => (ui.navShowSnapshots = checked)}

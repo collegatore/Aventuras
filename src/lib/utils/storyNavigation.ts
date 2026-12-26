@@ -1,4 +1,5 @@
 import type { Branch, Checkpoint, StoryEntry, TimeTracker } from '#lib/types/index.ts'
+import { groupNarrows } from './filterGroup'
 import { chapterBannerLabel, type ChapterBanner } from './chapterBanners'
 import { isStoryStartEntry } from './storyEntries'
 
@@ -169,12 +170,38 @@ const FILTER_GROUP_OF: Record<Exclude<LandmarkKind, 'snapshot'>, LandmarkFilterG
   last: 'firstLast',
 }
 
-export function filterLandmarks(
-  landmarks: Landmark[],
-  shown: Record<LandmarkFilterGroup, boolean>,
-): Landmark[] {
+/** The groups ticked in the landmark filter. */
+export type LandmarkFilter = Record<LandmarkFilterGroup, boolean>
+
+export const NO_LANDMARK_FILTER: Readonly<LandmarkFilter> = {
+  firstLast: false,
+  chapters: false,
+  checkpoints: false,
+}
+
+export function landmarkFilterActive(filter: LandmarkFilter): boolean {
+  return groupNarrows(LANDMARK_FILTER_GROUPS, (group) => filter[group])
+}
+
+/**
+ * The saved filter. A group with no value of its own was saved when each was saved alone and
+ * started ticked, and every group ticked was then how a filter that is off was saved.
+ */
+export function restoreLandmarkFilter(
+  saved: Record<LandmarkFilterGroup, string | null>,
+): LandmarkFilter {
+  const filter = {
+    firstLast: saved.firstLast !== 'false',
+    chapters: saved.chapters !== 'false',
+    checkpoints: saved.checkpoints !== 'false',
+  }
+  return landmarkFilterActive(filter) ? filter : { ...NO_LANDMARK_FILTER }
+}
+
+export function filterLandmarks(landmarks: Landmark[], filter: LandmarkFilter): Landmark[] {
+  if (!landmarkFilterActive(filter)) return landmarks
   return landmarks.filter(
-    (landmark) => landmark.kind === 'snapshot' || shown[FILTER_GROUP_OF[landmark.kind]],
+    (landmark) => landmark.kind === 'snapshot' || filter[FILTER_GROUP_OF[landmark.kind]],
   )
 }
 

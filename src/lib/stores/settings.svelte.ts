@@ -47,7 +47,7 @@ import {
   EXPLANATION_FOLD_IDS,
   isExplanationFoldId,
 } from '#lib/stores/ui.svelte.ts'
-import { LANDMARK_FILTER_GROUPS } from '#lib/utils/storyNavigation.ts'
+import { NO_LANDMARK_FILTER, restoreLandmarkFilter } from '#lib/utils/storyNavigation.ts'
 import { getTheme } from '../../themes/themes'
 import {
   CUSTOM_THEME_ID,
@@ -1626,10 +1626,11 @@ class SettingsStore {
       const navPanelOpen = await database.getSetting('nav_panel_open')
       if (navPanelOpen !== null) ui.navPanelOpen = navPanelOpen === 'true'
 
-      for (const group of LANDMARK_FILTER_GROUPS) {
-        const shown = await database.getSetting(NAV_FILTER_SETTING[group])
-        if (shown !== null) ui.navFilter[group] = shown === 'true'
-      }
+      ui.navFilter = restoreLandmarkFilter({
+        firstLast: await database.getSetting(NAV_FILTER_SETTING.firstLast),
+        chapters: await database.getSetting(NAV_FILTER_SETTING.chapters),
+        checkpoints: await database.getSetting(NAV_FILTER_SETTING.checkpoints),
+      })
 
       for (const [id, value] of await database.getSettingsWithPrefix(EXPLANATION_FOLD_PREFIX)) {
         if (isExplanationFoldId(id)) ui.explanationFolded.set(id, value === 'true')
@@ -3174,7 +3175,7 @@ class SettingsStore {
     await this.setActivityReporting(this.uiSettings.activityReporting)
     await ui.setNavPanelOpen(false)
     await ui.setGalleryNewestFirst(false)
-    for (const group of LANDMARK_FILTER_GROUPS) await ui.setNavFilter(group, true)
+    await ui.setNavFilter(NO_LANDMARK_FILTER)
     for (const id of EXPLANATION_FOLD_IDS) await ui.setExplanationFolded(id, false)
 
     // Reset font to default

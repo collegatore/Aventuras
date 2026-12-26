@@ -6,6 +6,7 @@
 
 import type { Entry, EntryInjectionMode, EntryType } from '#lib/types/index.ts'
 import { termKey } from '#lib/utils/text.ts'
+import { groupNarrows } from '#lib/utils/filterGroup.ts'
 import type { ImportedEntry } from './types'
 
 export type PlaceEntry = Pick<
@@ -384,13 +385,22 @@ export const INJECTION_MODE_LABELS: Record<EntryInjectionMode, string> = {
 }
 
 /** One tick of the picker's filter; the three groups share no value. */
-export type EntryFilterValue = EntryType | EntryInjectionMode | 'duplicates'
+export type EntryFilterValue =
+  EntryType | EntryInjectionMode | 'selected' | 'unselected' | 'duplicates'
 export type EntrySort = 'lorebook' | 'name' | 'type'
 
-export const DEFAULT_ENTRY_FILTER: readonly EntryFilterValue[] = [
-  ...ENTRY_TYPES,
-  ...INJECTION_MODES,
-]
+const SELECTION_STATES = ['selected', 'unselected'] as const
+
+/** Whether the filter hides anything. */
+export function entryFilterActive(filter: readonly EntryFilterValue[]): boolean {
+  const isTicked = (value: EntryFilterValue) => filter.includes(value)
+  return (
+    isTicked('duplicates') ||
+    groupNarrows<EntryFilterValue>(SELECTION_STATES, isTicked) ||
+    groupNarrows<EntryFilterValue>(ENTRY_TYPES, isTicked) ||
+    groupNarrows<EntryFilterValue>(INJECTION_MODES, isTicked)
+  )
+}
 
 export interface EntryListQuery {
   search: string
@@ -399,17 +409,30 @@ export interface EntryListQuery {
   reversed: boolean
 }
 
-/** Indices to list. Ticks in one group widen the list, and the groups narrow it together. */
+/**
+ * Indices to list. Ticks in one group widen the list, and the groups narrow it together, as does
+ * "Duplicates only". A group with nothing ticked is off.
+ */
 export function visibleEntries(
   entries: readonly PlaceEntry[],
   modes: readonly EntryInjectionMode[],
+  selected: readonly number[],
   query: EntryListQuery,
   hasTwin: (index: number) => boolean,
 ): number[] {
   const ticked = new Set(query.filter)
+  const chosen = new Set(selected)
+  const passes = (group: readonly EntryFilterValue[]) => {
+    const narrows = groupNarrows(group, (value) => ticked.has(value))
+    return (value: EntryFilterValue) => !narrows || ticked.has(value)
+  }
+  const passesSelection = passes(SELECTION_STATES)
+  const passesType = passes(ENTRY_TYPES)
+  const passesMode = passes(INJECTION_MODES)
   const search = termKey(query.search)
   const shown = entries.flatMap((entry, index) => {
-    if (!ticked.has(entry.type) || !ticked.has(modes[index])) return []
+    if (!passesType(entry.type) || !passesMode(modes[index])) return []
+    if (!passesSelection(chosen.has(index) ? 'selected' : 'unselected')) return []
     if (ticked.has('duplicates') && !hasTwin(index)) return []
     const texts = [entry.name, ...entry.aliases, ...entry.keywords, entry.description]
     return !search || texts.some((text) => termKey(text).includes(search)) ? [index] : []

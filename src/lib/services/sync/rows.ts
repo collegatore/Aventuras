@@ -11,6 +11,7 @@ import type {
 import { SYNC_SECTIONS } from '#lib/types/sync.ts'
 import { compareVectors } from './vectors'
 import { isObject } from './guards'
+import { groupNarrows } from '#lib/utils/filterGroup.ts'
 
 /** A straight sync in either direction first, then what needs a decision. */
 export const STATUS_ORDER: readonly SyncStatus[] = [
@@ -26,7 +27,7 @@ export const STATUS_ORDER: readonly SyncStatus[] = [
 export const NEEDS_ACTION: readonly SyncStatus[] = STATUS_ORDER.filter((s) => s !== 'inSync')
 
 export const DEFAULT_LIST_PREFS: SyncListPrefs = {
-  statuses: [...STATUS_ORDER],
+  statuses: [],
   sort: 'status',
   reversed: false,
 }
@@ -157,6 +158,10 @@ export function sortRows(rows: SyncRow[], sort: SyncSort, reversed: boolean): Sy
   })
 }
 
+export function statusFilterActive(statuses: readonly SyncStatus[]): boolean {
+  return groupNarrows(STATUS_ORDER, (status) => statuses.includes(status))
+}
+
 export interface SyncListView {
   rows: SyncRow[]
   /** Items matching the search that the status filter hides. */
@@ -166,7 +171,9 @@ export interface SyncListView {
 export function viewRows(rows: SyncRow[], search: string, prefs: SyncListPrefs): SyncListView {
   const query = search.trim().toLowerCase()
   const found = query ? rows.filter((r) => r.name.toLowerCase().includes(query)) : rows
-  const shown = found.filter((r) => prefs.statuses.includes(r.status))
+  const shown = statusFilterActive(prefs.statuses)
+    ? found.filter((r) => prefs.statuses.includes(r.status))
+    : found
   return {
     rows: sortRows(shown, prefs.sort, prefs.reversed),
     hidden: found.length - shown.length,
@@ -253,8 +260,10 @@ export function parseListPrefs(raw: string | null): Partial<Record<SyncSection, 
       const v = parsed[section]
       if (!isObject(v) || !Array.isArray(v.statuses) || !isSort(v.sort)) continue
       const stored: unknown[] = v.statuses
+      const statuses = STATUS_ORDER.filter((s) => stored.includes(s))
       prefs[section] = {
-        statuses: STATUS_ORDER.filter((s) => stored.includes(s)),
+        // Every status ticked was once how a filter that is off was stored.
+        statuses: statusFilterActive(statuses) ? statuses : [],
         sort: v.sort,
         reversed: !!v.reversed,
       }

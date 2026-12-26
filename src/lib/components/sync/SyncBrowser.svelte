@@ -14,6 +14,7 @@
     DEFAULT_LIST_PREFS,
     NEEDS_ACTION,
     STATUS_ORDER,
+    statusFilterActive,
     applyCopy,
     applyItem,
     applyStory,
@@ -413,7 +414,7 @@
         mode: 'exclusive',
         presets: [
           { label: 'Needs action', values: [...NEEDS_ACTION] },
-          { label: 'Everything', values: [...STATUS_ORDER] },
+          { label: 'Everything', values: [] },
         ],
         options: STATUS_ORDER.map((status) => ({
           value: status,
@@ -422,7 +423,7 @@
         })),
       }}
       bind:ticked={() => currentPrefs.statuses, (statuses) => updatePrefs({ statuses })}
-      filterActive={currentPrefs.statuses.length !== STATUS_ORDER.length}
+      filterActive={statusFilterActive(currentPrefs.statuses)}
       sort={{ options: SORTS, reversible: true }}
       bind:sortBy={() => currentPrefs.sort, (sort) => updatePrefs({ sort })}
       bind:reversed={() => currentPrefs.reversed, (reversed) => updatePrefs({ reversed })}
@@ -432,7 +433,7 @@
       <ListShowingNotice
         shown={view.rows.length}
         total={currentRows.length}
-        onClear={() => updatePrefs({ statuses: [...STATUS_ORDER] })}
+        onClear={() => updatePrefs({ statuses: [] })}
       />
     {/if}
   </div>

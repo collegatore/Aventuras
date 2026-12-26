@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SyncListItem, SyncLocalItem, SyncRow } from '#lib/types/sync.ts'
 import {
   DEFAULT_LIST_PREFS,
+  STATUS_ORDER,
   NEEDS_ACTION,
   buildRows,
   countByStatus,
@@ -144,6 +145,12 @@ describe('viewRows', () => {
     expect(view.hidden).toBe(0)
   })
 
+  it('shows everything with every status ticked too', () => {
+    const view = viewRows(sample(), '', { ...DEFAULT_LIST_PREFS, statuses: [...STATUS_ORDER] })
+    expect(view.rows).toHaveLength(4)
+    expect(view.hidden).toBe(0)
+  })
+
   it('counts what a filter hides', () => {
     const prefs = { ...DEFAULT_LIST_PREFS, statuses: [...NEEDS_ACTION] }
     const view = viewRows(sample(), '', prefs)
@@ -271,6 +278,11 @@ describe('parseListPrefs', () => {
     expect(parseListPrefs(raw)).toEqual({
       stories: { statuses: ['inSync'], sort: 'name', reversed: true },
     })
+  })
+
+  it('reads every status ticked as no filter', () => {
+    const raw = JSON.stringify({ stories: { statuses: STATUS_ORDER, sort: 'name' } })
+    expect(parseListPrefs(raw).stories?.statuses).toEqual([])
   })
 
   it('tolerates a missing or damaged value', () => {

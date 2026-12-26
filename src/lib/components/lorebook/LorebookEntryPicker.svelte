@@ -19,7 +19,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { Download, ChevronDown } from '@lucide/svelte'
+  import { Download, ChevronDown, TriangleAlert } from '@lucide/svelte'
   import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
   import ActionModal from '#lib/components/shared/ActionModal.svelte'
   import ConfirmModal from '#lib/components/shared/ConfirmModal.svelte'
@@ -32,7 +32,6 @@
   import LorebookEntryPickerRow from './LorebookEntryPickerRow.svelte'
 
   const {
-    DEFAULT_ENTRY_FILTER,
     ENTRY_TYPES,
     INJECTION_MODES,
     INJECTION_MODE_LABELS,
@@ -41,6 +40,7 @@
     buildTwinIndex,
     disabledCount,
     entryAt,
+    entryFilterActive,
     pairKey,
     placeName,
     releaseStoryCopy,
@@ -102,7 +102,7 @@
   let kept = $state.raw<LorebookImportExport.KeptEntry[]>([])
 
   let search = $state('')
-  let ticked = $state.raw<FilterValue[]>([...DEFAULT_ENTRY_FILTER])
+  let ticked = $state.raw<FilterValue[]>([])
   let sortBy = $state<LorebookImportExport.EntrySort>('lorebook')
   let reversed = $state(false)
 
@@ -133,6 +133,7 @@
     visibleEntries(
       entries,
       modes,
+      selected,
       { search, filter: ticked, sort: sortBy, reversed },
       (i) => twins[i].length > 0,
     ),
@@ -141,11 +142,22 @@
   const visibleSelected = $derived(visible.filter((i) => selectedSet.has(i)).length)
   const disabled = $derived(disabledCount(modes, selected))
 
-  const filterActive = $derived(
-    ticked.length !== DEFAULT_ENTRY_FILTER.length ||
-      DEFAULT_ENTRY_FILTER.some((value) => !ticked.includes(value)),
+  const filterActive = $derived(entryFilterActive(ticked))
+  const duplicates = $derived(twins.filter((list) => list.length > 0).length)
+  const duplicatesOnly = $derived(ticked.includes('duplicates'))
+  const duplicatesNote = $derived.by(() => {
+    if (!twins.some((list) => list.some((twin) => twin.place !== own.id))) {
+      return 'Some entries match each other by name or alias.'
+    }
+    return mode === 'story'
+      ? 'Entries that match one in this story by name or alias start unselected.'
+      : 'Entries that match one chosen from another lorebook by name or alias start unselected.'
+  })
+  const actionScope = $derived(
+    visible.length === entries.length
+      ? `Actions apply to all ${entries.length} entries`
+      : `Actions apply to the ${visible.length} ${visible.length === 1 ? 'entry' : 'entries'} shown`,
   )
-  const hasDuplicates = $derived(twins.some((list) => list.length > 0))
 
   const TYPE_OPTIONS: FilterOption<FilterValue>[] = ENTRY_TYPES.map((type) => ({
     value: type,
@@ -156,10 +168,17 @@
     label: INJECTION_MODE_LABELS[value],
   }))
   const filterGroups = $derived<{ label?: string; options: FilterOption<FilterValue>[] }[]>([
+    {
+      label: 'Selection',
+      options: [
+        { value: 'selected', label: 'Selected' },
+        { value: 'unselected', label: 'Unselected' },
+        ...(duplicates > 0 || duplicatesOnly
+          ? [{ value: 'duplicates' as const, label: 'Duplicates only' }]
+          : []),
+      ],
+    },
     { label: 'Types', options: TYPE_OPTIONS },
-    ...(hasDuplicates || ticked.includes('duplicates')
-      ? [{ options: [{ value: 'duplicates' as const, label: 'Duplicates only' }] }]
-      : []),
     { label: 'Context Inclusion', options: MODE_OPTIONS },
   ])
 
@@ -171,6 +190,11 @@
       !sameList(pairs, opened.pairs) ||
       places.some((place) => !sameList(selections[place.id], opened.selections[place.id])),
   )
+
+  function reviewDuplicates() {
+    ticked = duplicatesOnly ? [] : ['duplicates']
+    search = ''
+  }
 
   function setSelected(next: number[]) {
     selections = { ...selections, [own.id]: next }
@@ -258,13 +282,11 @@
 <ActionModal
   open={true}
   size="2xl"
+  keepHeight
   title="{mode === 'story' ? 'Import' : 'Choose'} entries from {own.name}"
   subtitle="{selected.length} of {entries.length} selected{disabled > 0
     ? ` · ${disabled} disabled`
     : ''}"
-  description={mode === 'story'
-    ? 'Entries already in this story start unselected.'
-    : 'Entries already chosen from another lorebook start unselected.'}
   action={mode === 'story'
     ? {
         label: 'Import',
@@ -280,6 +302,25 @@
   overlayTrigger={readingTrigger}
   onOverlayClose={() => (reading = null)}
 >
+  {#if duplicates > 0}
+    <div
+      class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3"
+    >
+      <div class="flex min-w-56 flex-1 gap-3">
+        <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-500" />
+        <div class="space-y-1 text-sm">
+          <p class="font-medium text-amber-700 dark:text-amber-500">
+            {duplicates} possible {duplicates === 1 ? 'duplicate' : 'duplicates'}
+          </p>
+          <p class="text-muted-foreground">{duplicatesNote}</p>
+        </div>
+      </div>
+      <Button variant="outline" size="sm" onclick={reviewDuplicates}>
+        {duplicatesOnly ? 'Show all' : 'Review'}
+      </Button>
+    </div>
+  {/if}
+
   <ListTools
     bind:search
     subject="entries"
@@ -299,7 +340,14 @@
     sortActive={sortBy !== 'lorebook' || reversed}
   />
 
-  <div class="flex flex-wrap items-center justify-between gap-2">
+  <ListShowingNotice
+    shown={visible.length}
+    total={entries.length}
+    onClear={filterActive ? () => (ticked = []) : undefined}
+  />
+
+  <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+    <p class="text-muted-foreground w-full text-xs">{actionScope}</p>
     <div class="flex items-center gap-3">
       <Checkbox
         id="{uid}-all"
@@ -322,36 +370,33 @@
             class="h-8 text-xs"
             disabled={visibleSelected === 0}
           >
-            Set visible to
+            Change inclusion
             <ChevronDown class="size-3.5 opacity-50" />
           </Button>
         {/snippet}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
-        {#each INJECTION_MODES as value, index (index)}
+        <DropdownMenu.Group>
+          <DropdownMenu.GroupHeading>
+            Set {visibleSelected} selected {visibleSelected === 1 ? 'entry' : 'entries'} to
+          </DropdownMenu.GroupHeading>
+          {#each INJECTION_MODES as value, index (index)}
+            <DropdownMenu.Item
+              onSelect={() => (modes = setVisibleMode(modes, entries, selected, visible, value))}
+            >
+              {INJECTION_MODE_LABELS[value]}
+            </DropdownMenu.Item>
+          {/each}
+          <DropdownMenu.Separator />
           <DropdownMenu.Item
-            onSelect={() => (modes = setVisibleMode(modes, entries, selected, visible, value))}
+            onSelect={() => (modes = setVisibleMode(modes, entries, selected, visible, 'lorebook'))}
           >
-            {INJECTION_MODE_LABELS[value]}
+            As in lorebook
           </DropdownMenu.Item>
-        {/each}
-        <DropdownMenu.Separator />
-        <DropdownMenu.Item
-          onSelect={() => (modes = setVisibleMode(modes, entries, selected, visible, 'lorebook'))}
-        >
-          As in lorebook
-        </DropdownMenu.Item>
+        </DropdownMenu.Group>
       </DropdownMenu.Content>
     </DropdownMenu.Root>
   </div>
-
-  {#if filterActive}
-    <ListShowingNotice
-      shown={visible.length}
-      total={entries.length}
-      onClear={() => (ticked = [...DEFAULT_ENTRY_FILTER])}
-    />
-  {/if}
 
   <div class="divide-y border-t">
     {#each rows as { i, entry } (i)}

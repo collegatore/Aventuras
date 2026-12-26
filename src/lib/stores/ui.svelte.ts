@@ -50,7 +50,12 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 import { StreamingHtmlRenderer } from '#lib/utils/htmlStreaming.ts'
 import { countTokens } from '#lib/services/tokenizer.ts'
 import { branchScopeKey } from '#lib/utils/branchScope.ts'
-import type { LandmarkFilterGroup } from '#lib/utils/storyNavigation.ts'
+import {
+  LANDMARK_FILTER_GROUPS,
+  NO_LANDMARK_FILTER,
+  type LandmarkFilter,
+  type LandmarkFilterGroup,
+} from '#lib/utils/storyNavigation.ts'
 import type { RevertKeep } from '#lib/services/stateTracking/index.ts'
 
 export type VaultTab = 'characters' | 'lorebooks' | 'scenarios' | 'prompts'
@@ -202,12 +207,7 @@ class UIStore {
   private galleryImageCache = new SvelteMap<string, EmbeddedImageMeta[]>()
 
   galleryNewestFirst = $state(false)
-  /** Which groups of rows the landmark list shows. */
-  navFilter = $state<Record<LandmarkFilterGroup, boolean>>({
-    firstLast: true,
-    chapters: true,
-    checkpoints: true,
-  })
+  navFilter = $state.raw<LandmarkFilter>({ ...NO_LANDMARK_FILTER })
   /** Whether the landmark list shows snapshots. Kept for the session only, not saved. */
   navShowSnapshots = $state(false)
   /** Which folding explanations are folded; an id missing here is open. */
@@ -527,10 +527,15 @@ class UIStore {
       .catch((err) => console.warn(`[UI] Failed to persist the ${id} fold:`, err))
   }
 
-  setNavFilter(group: LandmarkFilterGroup, show: boolean): Promise<void> {
-    this.navFilter[group] = show
-    return database
-      .setSetting(NAV_FILTER_SETTING[group], show.toString())
+  /** Saves every group, since `restoreLandmarkFilter` reads a missing one as ticked. */
+  setNavFilter(filter: LandmarkFilter): Promise<void> {
+    this.navFilter = { ...filter }
+    return Promise.all(
+      LANDMARK_FILTER_GROUPS.map((group) =>
+        database.setSetting(NAV_FILTER_SETTING[group], filter[group].toString()),
+      ),
+    )
+      .then(() => {})
       .catch((err) => console.warn('[UI] Failed to persist landmark filter:', err))
   }
 

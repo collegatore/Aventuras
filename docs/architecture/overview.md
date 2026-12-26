@@ -278,11 +278,12 @@ carrying a `position` and a `branchId`. Almost everything else hangs off that li
 
   The list also carries a **First entry** row on the branch's first entry and a **Last entry** row
   on its last (one row, First entry, when there is a single entry). Both stay on the current branch
-  in every navigation mode. The list's filter has three remembered options, one per group of rows
-  (`filterLandmarks`): the first and last entry (`nav_show_first_last`), the chapter rows and the
-  tail row together (`nav_show_chapters`), and the checkpoint rows together with the origin row of a
-  branch, which is named after its fork checkpoint (`nav_show_checkpoints`). The orphaned
-  checkpoints section is not filtered: it is where they are cleared out.
+  in every navigation mode. The list's filter has three remembered options, one per group of rows,
+  and is off while none or all are ticked (`filterLandmarks`): the first and last entry
+  (`nav_show_first_last`), the chapter rows and the tail row together (`nav_show_chapters`), and the
+  checkpoint rows together with the origin row of a branch, which is named after its fork checkpoint
+  (`nav_show_checkpoints`). The orphaned checkpoints section is not filtered: it is where they are
+  cleared out.
 
 - **World state** (`Character`/`Location`/`Item`/`StoryBeat`) is rewritten by the classifier after
   every turn. A lorebook `Entry` carries no live state of its own: the type has `state` fields per

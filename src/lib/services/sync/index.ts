@@ -30,6 +30,7 @@ export {
   DEFAULT_LIST_PREFS,
   NEEDS_ACTION,
   STATUS_ORDER,
+  statusFilterActive,
   buildRows,
   countByStatus,
   formatAgo,

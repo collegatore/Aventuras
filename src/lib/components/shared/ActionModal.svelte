@@ -79,6 +79,8 @@
     requireChange?: boolean
     /** See the catalog's width scale. */
     size?: 'md' | 'lg' | '2xl'
+    /** Never shrinks while open: for a body with a filter, which would otherwise move the controls. */
+    keepHeight?: boolean
     /** As wide as its buttons, which sit centred; set by `ConfirmModal`, not by a caller. */
     compact?: boolean
   }
@@ -108,6 +110,7 @@
     },
     requireChange = false,
     size = 'md',
+    keepHeight = false,
     compact = false,
   }: Props = $props()
 
@@ -327,6 +330,16 @@
   }
 
   // The body under the overlay is inert, so the focus has to be moved out and back by hand.
+  let tallest = $state(0)
+  $effect(() => {
+    if (!keepHeight || !frame) return
+    const el = frame
+    tallest = 0
+    const observer = new ResizeObserver(() => (tallest = Math.max(tallest, el.offsetHeight)))
+    observer.observe(el)
+    return () => observer.disconnect()
+  })
+
   let overlayShown = false
   $effect(() => {
     if (!!overlay === overlayShown) return
@@ -436,6 +449,7 @@
       bind:this={frame}
       tabindex="-1"
       class="flex min-h-0 flex-1 flex-col outline-none"
+      style:min-height={tallest ? `min(${tallest}px, var(--modal-max-height) - 2px)` : undefined}
       inert={question.open || !!overlay}
     >
       <!-- The description opens the body, where wrapping reads well. A compact modal's text adds
@@ -459,7 +473,11 @@
       >
         <div
           bind:this={bodyScroller}
-          class="md:min-h-0 md:flex-1 md:overflow-y-auto"
+          class={cn(
+            'max-md:shrink-0 max-md:grow md:min-h-0 md:flex-1',
+            // A scrollbar that comes and goes would move the controls sideways.
+            keepHeight ? 'md:overflow-y-scroll' : 'md:overflow-y-auto',
+          )}
           onscroll={measureJump}
         >
           {#if children || description}

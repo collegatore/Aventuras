@@ -9,6 +9,8 @@ import {
   checkpointDeletionBlocker,
   contextLift,
   filterLandmarks,
+  NO_LANDMARK_FILTER,
+  restoreLandmarkFilter,
   entryNumber,
   entryNumberRange,
   jumpToEntry,
@@ -666,6 +668,10 @@ describe('filterLandmarks', () => {
     expect(filterLandmarks(landmarks, all)).toEqual(landmarks)
   })
 
+  it('is off with no group ticked', () => {
+    expect(filterLandmarks(landmarks, { ...NO_LANDMARK_FILTER })).toEqual(landmarks)
+  })
+
   it('takes chapter starts and the tail together', () => {
     expect(kinds({ ...all, chapters: false })).not.toContain('chapter')
     expect(kinds({ ...all, chapters: false })).not.toContain('tail')
@@ -681,6 +687,24 @@ describe('filterLandmarks', () => {
     const shown = kinds({ ...all, firstLast: false })
     expect(shown).not.toContain('first')
     expect(shown).not.toContain('last')
+  })
+})
+
+describe('restoreLandmarkFilter', () => {
+  const none = { firstLast: null, chapters: null, checkpoints: null }
+
+  it('starts with nothing ticked', () => {
+    expect(restoreLandmarkFilter(none)).toEqual(NO_LANDMARK_FILTER)
+    const everything = { firstLast: 'true', chapters: 'true', checkpoints: 'true' }
+    expect(restoreLandmarkFilter(everything)).toEqual(NO_LANDMARK_FILTER)
+  })
+
+  it('keeps a group that was hidden on its own', () => {
+    expect(restoreLandmarkFilter({ ...none, chapters: 'false' })).toEqual({
+      firstLast: true,
+      chapters: false,
+      checkpoints: true,
+    })
   })
 })
 

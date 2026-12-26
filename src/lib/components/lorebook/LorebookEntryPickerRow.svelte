@@ -62,20 +62,22 @@
         <span class="text-muted-foreground shrink-0 text-xs">{entry.type}</span>
       </span>
       {#if badge}
-        <Badge variant="outline" class="max-w-full font-normal wrap-anywhere">{badge}</Badge>
+        <Badge variant="outline" class="max-w-full font-normal wrap-anywhere">
+          Possible duplicate · {badge}
+        </Badge>
       {/if}
     </label>
     {#if entry.description}
       <p class="text-muted-foreground line-clamp-3 text-sm wrap-anywhere">{entry.description}</p>
     {/if}
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="grid grid-cols-2 gap-2 sm:flex sm:justify-between">
       <Select.Root
         type="single"
         disabled={!selected}
         bind:value={() => mode, (value) => onMode(value as EntryInjectionMode)}
       >
         <Select.Trigger
-          class="h-8 max-w-40 min-w-32 flex-1 text-xs"
+          class="h-8 w-full min-w-0 text-xs sm:w-40"
           aria-label="Context Inclusion of {entry.name}"
         >
           <span>
@@ -111,7 +113,7 @@
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
               <Button {...props} variant="outline" size="sm" class="h-8 text-xs" bind:ref={trigger}>
-                Show full text
+                Compare
                 <ChevronDown class="size-3.5 opacity-50" />
               </Button>
             {/snippet}
