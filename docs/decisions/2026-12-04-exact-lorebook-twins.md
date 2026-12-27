@@ -40,7 +40,9 @@ only suggests groups for review. Here a false match would silently leave an entr
   card's copy cannot, so an entry that matches one cannot be picked.
 - When it replaces a story's entry, the story's copy is set to Disabled, and only once the picked
   entry is imported and not itself Disabled, so the story is never left without an active copy.
-- "Not a duplicate" clears one pair, and only the reader sets or releases it. While it is set, that
+  Picking a Disabled entry is remembered, since its Context Inclusion can change before the import.
+- "Not a duplicate" clears one pair, that copy and the compared entry, and no other: the copy still
+  gives way to another entry it matches. Only the reader sets or releases it. While it is set, that
   entry cannot be picked. Setting it selects the compared entry once no other duplicate of it is in
   use, since being one was why it started unselected. Cancel discards it, and it is never stored
   with the story or the Vault.

@@ -12,6 +12,7 @@ import {
 import {
   buildTwinIndex,
   pairKey,
+  storyCopiesToDisable,
   type EntryPlace,
   type EntryRef,
   type KeptEntry,
@@ -123,17 +124,57 @@ describe('compare', () => {
     expect(result.kept).toEqual([{ ref: ref('a'), storyCopies: [0] }])
   })
 
-  it('leaves the story copy alone when it is Disabled, or the entry used is', () => {
+  it('leaves a story copy that is Disabled alone', () => {
     const disabledCopy = context([place('a', ['Tobin']), story(['Tobin'], ['never'])])
     expect(outcomes(disabledCopy, ref('a'), use(ref('a')))).toEqual([
       'Will be selected',
       'Stays Disabled',
     ])
-    const disabledEntry = context([
-      place('a', ['Tobin'], [], 'lorebook', ['never']),
-      story(['Tobin']),
+  })
+
+  it('disables the story copy only once a Disabled entry used is made active', () => {
+    const at = (mode: EntryInjectionMode) =>
+      context([place('a', ['Tobin'], [0], 'lorebook', [mode]), story(['Tobin'])])
+    const result = compare(at('never'), ref('a'), use(ref('a')), [])
+    expect(result.changed).toBe(true)
+    expect(result.lines.map((line) => line.outcome)).toEqual([
+      'Stays selected',
+      'Stays Automatic while the entry in use is Disabled',
     ])
-    expect(compare(disabledEntry, ref('a'), use(ref('a')), []).kept).toEqual([])
+    expect(storyCopiesToDisable(result.kept, [0], ['never'])).toEqual([])
+    expect(storyCopiesToDisable(result.kept, [0], ['keyword'])).toEqual([0])
+    const again = compare(at('never'), ref('a'), use(ref('a')), result.kept)
+    expect(again.changed).toBe(false)
+  })
+
+  it('replaces a marked copy that the other entry used does match', () => {
+    const ctx = context([place('a', ['Tobin', 'Tobin']), story(['Tobin'])])
+    const draft = use(ref('a', 1), [pairKey(ref('a'), ref('story'))])
+    const result = compare(ctx, ref('a'), draft, [])
+    expect(result.lines[2]).toMatchObject({
+      distinct: true,
+      outcome: 'Will be set to Disabled when you import',
+    })
+    expect(result.kept).toEqual([{ ref: ref('a', 1), storyCopies: [0] }])
+  })
+
+  it("cannot use an entry over a card's copy marked for another pair", () => {
+    const ctx = context([place('a', ['Tobin', 'Tobin']), place('card', ['Tobin'], [], 'card')])
+    const draft = use(ref('a', 1), [pairKey(ref('a'), ref('card'))])
+    expect(compare(ctx, ref('a'), draft, []).lines[1]).toMatchObject({
+      blocked: 'card',
+      used: false,
+    })
+  })
+
+  it('opens with nothing to apply when a marked copy matches the one in use', () => {
+    const ctx = context(
+      [place('a', ['Tobin', 'Tobin'], [1]), story(['Tobin'])],
+      [pairKey(ref('a'), ref('story'))],
+    )
+    const draft = openComparison(ctx, ref('a'), [])
+    expect(draft.use).toBeNull()
+    expect(compare(ctx, ref('a'), draft, []).changed).toBe(false)
   })
 
   it('uses the story copy again after an incoming one was chosen', () => {

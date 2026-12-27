@@ -81,7 +81,14 @@ export function openComparison(
   const active = list.filter(
     (ref) => !distinct.includes(pairKey(row, ref)) && isActive(ctx, ref, pending),
   )
-  return { use: active.length === 1 ? active[0] : null, distinct }
+  const [only] = active
+  // A marked copy can still be a twin of the one in use; choosing that one would drop the copy.
+  const settled =
+    active.length === 1 &&
+    !twinsOf(ctx, only).some(
+      (twin) => distinct.includes(pairKey(row, twin)) && isActive(ctx, twin, pending),
+    )
+  return { use: settled ? only : null, distinct }
 }
 
 export function toggleUse(draft: CompareDraft, ref: EntryRef): CompareDraft {
@@ -121,10 +128,11 @@ export function compare(
   const pairs = [...ctx.pairs.filter((pair) => !keys.includes(pair)), ...draft.distinct]
   const next = { ...ctx, pairs }
 
-  // Twins are not transitive: a copy that matches only the row's entry is no rival of another copy.
+  // Twins are not transitive: a copy that matches only the row's entry is no rival of another copy,
+  // and a mark covers only the pair with the row's entry, so a marked copy can be one.
   const rivals = (ref: EntryRef) => {
     const twins = twinsOf(next, ref)
-    return list.filter((other) => !isDistinct(other) && twins.some((twin) => sameRef(twin, other)))
+    return list.filter((other) => twins.some((twin) => sameRef(twin, other)))
   }
   const blockedFor = (ref: EntryRef): CompareLine['blocked'] => {
     if (isDistinct(ref)) return 'distinct'
@@ -159,7 +167,8 @@ export function compare(
     after = after.filter((entry) => !giveWay.some((other) => sameRef(other, entry.ref)))
     if (place.kind === 'story') {
       after = releaseStoryCopy(after, use.index)
-    } else if (place.modes[use.index] !== 'never') {
+    } else {
+      // Recorded for a Disabled entry too: its Context Inclusion can still change before the import.
       const copies = giveWay
         .filter((other) => {
           const { kind, modes } = placeOf(ctx, other)
@@ -194,6 +203,12 @@ export function compare(
   const pendingBefore = pendingDisabled(ctx, row, kept)
   const pendingAfter = pendingDisabled(result, row, after)
 
+  /** Whether the entry used replaces this story copy once it is no longer Disabled itself. */
+  const isWaiting = (copy: number) =>
+    !!use &&
+    !pendingAfter.includes(copy) &&
+    after.some((entry) => sameRef(entry.ref, use) && entry.storyCopies.includes(copy))
+
   const lines = list.map((ref): CompareLine => {
     const place = placeOf(ctx, ref)
     const state = {
@@ -210,7 +225,9 @@ export function compare(
         ? 'Will be set to Disabled when you import'
         : was
           ? 'Will no longer be set to Disabled'
-          : `Stays ${INJECTION_MODE_LABELS[place.modes[ref.index]]}`
+          : `Stays ${INJECTION_MODE_LABELS[place.modes[ref.index]]}${
+              isWaiting(ref.index) ? ' while the entry in use is Disabled' : ''
+            }`
       return { ...state, outcome, changes: is !== was }
     }
     const was = isInUse(ctx, ref)
@@ -224,6 +241,13 @@ export function compare(
     inUse: list.filter((ref) => isActive(result, ref, pendingAfter)).length,
     changed:
       lines.some((line) => line.changes) ||
+      after.some(({ ref, storyCopies }) =>
+        storyCopies.some(
+          (copy) =>
+            !pendingBefore.includes(copy) &&
+            !kept.some((entry) => sameRef(entry.ref, ref) && entry.storyCopies.includes(copy)),
+        ),
+      ) ||
       keys.some((key) => ctx.pairs.includes(key) !== draft.distinct.includes(key)),
     selections,
     pairs,
