@@ -340,10 +340,9 @@ export class WizardStore {
     }
 
     // 5. Auto-link embedded lorebook if available
-    // Remove previously auto-linked scenario lorebook first
-    if (this._scenarioLinkedLorebookVaultId) {
-      this._removeLinkedLorebook(this._scenarioLinkedLorebookVaultId)
-      this._scenarioLinkedLorebookVaultId = null
+    // Remove previously auto-linked scenario lorebook first; the same one stays, with its choices
+    if (this._scenarioLinkedLorebookVaultId !== scenario.metadata?.linkedLorebookId) {
+      this.clearScenarioLinkedLorebook()
     }
     if (scenario.metadata?.linkedLorebookId) {
       const linkedId = scenario.metadata.linkedLorebookId as string
@@ -380,8 +379,9 @@ export class WizardStore {
     }
   }
 
-  /** Track/untrack protagonist linked lorebook */
+  /** Track/untrack protagonist linked lorebook; the same one stays, with its choices. */
   setProtagonistLinkedLorebook(lorebookVaultId: string | null) {
+    if (this._protagonistLinkedLorebookVaultId === lorebookVaultId) return
     if (this._protagonistLinkedLorebookVaultId) {
       this._removeLinkedLorebook(this._protagonistLinkedLorebookVaultId)
     }
