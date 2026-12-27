@@ -196,6 +196,14 @@ export function stateName(ctx: Pick<TwinContext, 'places'>, ref: EntryRef): stri
   return place.selected.includes(ref.index) ? 'selected' : 'unselected'
 }
 
+/** Entries with a twin anywhere, selected or not. */
+export function duplicateCount(ctx: TwinContext, placeId: string): number {
+  const place = ctx.places.find((p) => p.id === placeId)
+  if (!place) return 0
+  return place.entries.filter((_, index) => twinsOf(ctx, { place: placeId, index }).length > 0)
+    .length
+}
+
 /** Unselected entries whose twin is in use. */
 export function leftOut(ctx: TwinContext, placeId: string): number {
   const place = ctx.places.find((p) => p.id === placeId)

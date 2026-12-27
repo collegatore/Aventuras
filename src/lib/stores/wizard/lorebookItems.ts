@@ -6,6 +6,7 @@ const {
   buildTwinIndex,
   chosenEntries,
   disabledCount,
+  duplicateCount,
   initialSelection,
   isInUse,
   leftOut,
@@ -103,23 +104,36 @@ export function applyPicked(
   }))
 }
 
-/** "50 of 57 entries · 5 disabled · 2 duplicates left out" for each item, by id. */
+export interface ChoiceSummary {
+  /** "50 of 57 entries · 5 disabled" */
+  count: string
+  /** "2 possible duplicates, 1 left out", on every lorebook that has one, whichever copy is kept. */
+  duplicates: string | null
+}
+
 export function choiceSummaries(
   items: ImportedLorebookItem[],
   pairs: string[],
-): Record<string, string> {
+): Record<string, ChoiceSummary> {
   const places = lorebookPlaces(items)
   const ctx = { places, index: buildTwinIndex(places), pairs }
   return Object.fromEntries(
     items.map((item) => {
-      const total = item.entries.length
-      if (item.source === 'card') return [item.id, `${total} ${total === 1 ? 'entry' : 'entries'}`]
-      const disabled = disabledCount(item.modes, item.selected)
-      const left = leftOut(ctx, item.id)
-      const parts = [`${item.selected.length} of ${total} ${total === 1 ? 'entry' : 'entries'}`]
-      if (disabled > 0) parts.push(`${disabled} disabled`)
-      if (left > 0) parts.push(`${left} ${left === 1 ? 'duplicate' : 'duplicates'} left out`)
-      return [item.id, parts.join(' · ')]
+      const total = `${item.entries.length} ${item.entries.length === 1 ? 'entry' : 'entries'}`
+      const isCard = item.source === 'card'
+      const disabled = isCard ? 0 : disabledCount(item.modes, item.selected)
+      const count = isCard ? total : `${item.selected.length} of ${total}`
+      const found = duplicateCount(ctx, item.id)
+      const left = isCard ? 0 : leftOut(ctx, item.id)
+      const duplicates = `${found} possible ${found === 1 ? 'duplicate' : 'duplicates'}`
+      return [
+        item.id,
+        {
+          count: disabled > 0 ? `${count} · ${disabled} disabled` : count,
+          duplicates:
+            found === 0 ? null : left > 0 ? `${duplicates}, ${left} left out` : duplicates,
+        },
+      ]
     }),
   )
 }

@@ -226,7 +226,7 @@
                   </div>
                 {:else}
                   <div class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
-                    <span>{summaries[lorebook.id]}</span>
+                    <span>{summaries[lorebook.id].count}</span>
                     {#if !lorebook.expanded}
                       <span class="text-muted-foreground/30">•</span>
                       <span class="truncate opacity-70">
@@ -237,6 +237,11 @@
                       </span>
                     {/if}
                   </div>
+                  {#if summaries[lorebook.id].duplicates}
+                    <p class="text-xs text-amber-700 dark:text-amber-500">
+                      {summaries[lorebook.id].duplicates}
+                    </p>
+                  {/if}
                 {/if}
               </div>
 

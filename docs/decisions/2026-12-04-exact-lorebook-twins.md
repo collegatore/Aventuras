@@ -29,6 +29,8 @@ only suggests groups for review. Here a false match would silently leave an entr
 - Twins inside one lorebook are marked but all start selected, since the author put them there. An
   entry with a twin in the story or in another lorebook's selection starts unselected.
 - The interface calls a twin a "possible duplicate": a shared name does not prove the same entry.
+- In a wizard, every lorebook with a possible duplicate says so on its card, also the one whose copy
+  is kept and a card's own, since each side is where the user may settle it.
 - The mark follows the current selections: it goes when the twin elsewhere is unselected.
 - In a wizard, a card's lorebook that joins later unselects its twins in the others, and removing a
   lorebook selects the entries that only it kept out, so neither leaves two copies or none.

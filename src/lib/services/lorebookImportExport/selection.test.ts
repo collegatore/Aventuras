@@ -5,6 +5,7 @@ import {
   buildTwinIndex,
   chosenEntries,
   disabledCount,
+  duplicateCount,
   entryFilterActive,
   initialSelection,
   isTwin,
@@ -162,6 +163,8 @@ describe('badgeFor and leftOut', () => {
       place('b', [entry('Tobin'), entry('Mara'), entry('Ash')], { selected: [1] }),
     ])
     expect(leftOut(ctx, 'b')).toBe(1)
+    expect(duplicateCount(ctx, 'a')).toBe(2)
+    expect(duplicateCount(ctx, 'b')).toBe(2)
   })
 })
 

@@ -180,7 +180,7 @@
             >
               <div class="border-border rounded-lg border">
                 <Collapsible.Trigger class="flex w-full items-center justify-between p-3">
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <ChevronRight
                       class="text-muted-foreground h-4 w-4 transition-transform {lorebook.expanded
                         ? 'rotate-90'
@@ -188,8 +188,16 @@
                     />
                     <span class="text-sm font-medium">{lorebook.filename}</span>
                     <Badge variant="outline" class="text-xs">
-                      {summaries[lorebook.id]}
+                      {summaries[lorebook.id].count}
                     </Badge>
+                    {#if summaries[lorebook.id].duplicates}
+                      <Badge
+                        variant="outline"
+                        class="border-amber-500/40 text-xs text-amber-700 dark:text-amber-500"
+                      >
+                        {summaries[lorebook.id].duplicates}
+                      </Badge>
+                    {/if}
                   </div>
                   <Button
                     variant="ghost"

@@ -80,7 +80,10 @@ describe('addCardLorebook', () => {
   it('unselects twins chosen before the card, and gives them back when it goes', () => {
     const items = add(add([], 'a', ['Mara', 'Tobin']), 'card', ['Tobin'], 'card')
     expect(selections(items)).toEqual({ a: [0], card: [0] })
-    expect(choiceSummaries(items, []).a).toBe('1 of 2 entries · 1 duplicate left out')
+    expect(choiceSummaries(items, [])).toEqual({
+      a: { count: '1 of 2 entries', duplicates: '1 possible duplicate, 1 left out' },
+      card: { count: '1 entry', duplicates: '1 possible duplicate' },
+    })
     expect(selections(removeLorebookItem(items, 'card', []))).toEqual({ a: [0, 1] })
   })
 })
