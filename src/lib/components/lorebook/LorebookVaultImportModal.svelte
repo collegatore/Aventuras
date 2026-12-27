@@ -102,16 +102,17 @@
       <Button variant="outline" onclick={onClose}>Cancel</Button>
     </ResponsiveModal.Footer>
   </ResponsiveModal.Content>
-</ResponsiveModal.Root>
 
-{#if picking}
-  <LorebookEntryPicker
-    mode="story"
-    placeId={picking.lorebook.id}
-    entries={picking.entries}
-    places={picking.places}
-    busy={importing}
-    onConfirm={(picked) => void handleImport(picked)}
-    onCancel={() => (picking = null)}
-  />
-{/if}
+  <!-- Inside the root, so it can hold the list's variant. -->
+  {#if picking}
+    <LorebookEntryPicker
+      mode="story"
+      placeId={picking.lorebook.id}
+      entries={picking.entries}
+      places={picking.places}
+      busy={importing}
+      onConfirm={(picked) => void handleImport(picked)}
+      onCancel={() => (picking = null)}
+    />
+  {/if}
+</ResponsiveModal.Root>

@@ -21,6 +21,7 @@
   import { untrack } from 'svelte'
   import { Download, ChevronDown, TriangleAlert } from '@lucide/svelte'
   import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
+  import { getResponsiveModalContext } from '#lib/components/ui/responsive-modal/index.ts'
   import ActionModal from '#lib/components/shared/ActionModal.svelte'
   import ListShowingNotice from '#lib/components/shared/ListShowingNotice.svelte'
   import { PAIR_BUTTON } from '#lib/components/shared/buttonPair.ts'
@@ -82,6 +83,10 @@
   }: Props = $props()
 
   const uid = $props.id()
+
+  // Crossing the phone width would otherwise rebuild the modal this opened from, and the picker in it.
+  const outer = getResponsiveModalContext()
+  $effect(() => outer?.holdVariant())
 
   // Read once: the choices are indices, which a list changing underneath would misplace.
   const entries = untrack(() => entriesProp)

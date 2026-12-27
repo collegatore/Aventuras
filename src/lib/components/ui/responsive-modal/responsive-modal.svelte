@@ -2,7 +2,7 @@
   import * as Dialog from '#lib/components/ui/dialog/index.ts'
   import * as Drawer from '#lib/components/ui/drawer/index.ts'
   import { createIsMobile } from '#lib/hooks/is-mobile.svelte.ts'
-  import type { Snippet } from 'svelte'
+  import { untrack, type Snippet } from 'svelte'
   import { setResponsiveModalContext } from './context'
   import { blurFocusedElement } from '#lib/utils/scrollLock.ts'
   import type { OnChangeFn } from 'vaul-svelte'
@@ -28,12 +28,21 @@
   }: Props = $props()
 
   const isMobile = createIsMobile()
+  let holds = $state(0)
+  let lastVariant = false
+  const asSheet = $derived.by(() =>
+    holds > 0 ? lastVariant : (lastVariant = isMobile.current && sheet),
+  )
   // The parts read this to pick the drawer's or the dialog's variant.
   setResponsiveModalContext({
     isMobile: {
       get current() {
-        return isMobile.current && sheet
+        return asSheet
       },
+    },
+    holdVariant() {
+      untrack(() => holds++)
+      return () => untrack(() => holds--)
     },
   })
 
@@ -43,7 +52,7 @@
   }
 </script>
 
-{#if isMobile.current && sheet}
+{#if asSheet}
   <Drawer.Root bind:open {dismissible} onOpenChange={handleOpenChange} {...props}>
     {@render children?.()}
   </Drawer.Root>
