@@ -24,6 +24,7 @@
   import ActionModal from '#lib/components/shared/ActionModal.svelte'
   import ConfirmModal from '#lib/components/shared/ConfirmModal.svelte'
   import ListShowingNotice from '#lib/components/shared/ListShowingNotice.svelte'
+  import { PAIR_BUTTON } from '#lib/components/shared/buttonPair.ts'
   import ListTools from '#lib/components/shared/ListTools.svelte'
   import type { FilterOption } from '#lib/components/shared/listTools.ts'
   import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts'
@@ -299,6 +300,7 @@
   {busy}
   {dirty}
   overlay={reading ? fullText : undefined}
+  overlayActions={reading && reading.list.length > 1 ? fullTextActions : undefined}
   overlayTrigger={readingTrigger}
   onOverlayClose={() => (reading = null)}
 >
@@ -444,20 +446,21 @@
       {/if}
       <p class="whitespace-pre-wrap">{readingEntry.description || 'No description.'}</p>
     </div>
-    {#if reading.list.length > 1}
-      <div class="space-y-3 border-t pt-3">
-        {#if blockedReason}
-          <p class="text-muted-foreground text-sm">{blockedReason}</p>
-        {/if}
-        <div class="flex flex-wrap justify-end gap-2">
-          {#if !sameRef(reading.ref, reading.list[0])}
-            <Button variant="outline" onclick={markNotDuplicate}>Not a duplicate</Button>
-          {/if}
-          <Button disabled={!!replacement?.blocked} onclick={askUseThisOne}>Use this one</Button>
-        </div>
-      </div>
+    {#if reading.list.length > 1 && blockedReason}
+      <p class="text-muted-foreground text-sm">{blockedReason}</p>
     {/if}
   {/if}
+{/snippet}
+
+{#snippet fullTextActions()}
+  {#if reading && !sameRef(reading.ref, reading.list[0])}
+    <Button variant="outline" class={PAIR_BUTTON} onclick={markNotDuplicate}>
+      Not a duplicate
+    </Button>
+  {/if}
+  <Button class={PAIR_BUTTON} disabled={!!replacement?.blocked} onclick={askUseThisOne}>
+    Use this one
+  </Button>
 {/snippet}
 
 <ConfirmModal

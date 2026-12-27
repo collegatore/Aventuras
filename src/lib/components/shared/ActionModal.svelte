@@ -17,6 +17,8 @@
   import { MODAL_CLOSE_TRANSITION_MS } from '#lib/constants/layout.ts'
   import { cn } from '#lib/utils/cn.ts'
   import ModalActions from './ModalActions.svelte'
+  import ModalFooter from './ModalFooter.svelte'
+  import { PAIR_ROW } from './buttonPair'
   import ModalHeader from './ModalHeader.svelte'
   import DiscardConfirm from './DiscardConfirm.svelte'
   import { PendingQuestion, type Question } from './pendingQuestion.svelte'
@@ -62,6 +64,8 @@
      * an outside click close it instead of the modal.
      */
     overlay?: Snippet
+    /** The overlay's buttons, each with `PAIR_BUTTON`, placed where the modal's own are. */
+    overlayActions?: Snippet
     onOverlayClose?: () => void
     /** Takes the focus back when the overlay closes. */
     overlayTrigger?: HTMLElement | null
@@ -95,6 +99,7 @@
     titleIcon,
     alternative,
     overlay,
+    overlayActions,
     onOverlayClose,
     overlayTrigger,
     children,
@@ -534,18 +539,25 @@
     </div>
 
     {#if overlay}
-      <div class="bg-background absolute inset-0 z-30 flex flex-col gap-3 rounded-[inherit] p-4">
-        <Button
-          variant="text"
-          size="sm"
-          class="h-8 w-fit px-1 text-xs"
-          bind:ref={overlayBack}
-          onclick={() => onOverlayClose?.()}
-        >
-          <ChevronLeft class="size-4" />
-          Back
-        </Button>
-        {@render overlay()}
+      <div class="bg-background absolute inset-0 z-30 flex flex-col rounded-[inherit]">
+        <div class="flex min-h-0 flex-1 flex-col gap-3 px-6 py-4">
+          <Button
+            variant="text"
+            size="sm"
+            class="-ml-1 h-8 w-fit px-1 text-xs"
+            bind:ref={overlayBack}
+            onclick={() => onOverlayClose?.()}
+          >
+            <ChevronLeft class="size-4" />
+            Back
+          </Button>
+          {@render overlay()}
+        </div>
+        {#if overlayActions}
+          <ModalFooter>
+            <span class={PAIR_ROW}>{@render overlayActions()}</span>
+          </ModalFooter>
+        {/if}
       </div>
     {/if}
 
