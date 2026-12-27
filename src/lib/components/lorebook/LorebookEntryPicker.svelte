@@ -22,7 +22,6 @@
   import { Download, ChevronDown, TriangleAlert } from '@lucide/svelte'
   import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
   import ActionModal from '#lib/components/shared/ActionModal.svelte'
-  import ConfirmModal from '#lib/components/shared/ConfirmModal.svelte'
   import ListShowingNotice from '#lib/components/shared/ListShowingNotice.svelte'
   import { PAIR_BUTTON } from '#lib/components/shared/buttonPair.ts'
   import ListTools from '#lib/components/shared/ListTools.svelte'
@@ -30,27 +29,25 @@
   import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
+  import LorebookCompareList from './LorebookCompareList.svelte'
   import LorebookEntryPickerRow from './LorebookEntryPickerRow.svelte'
 
   const {
     ENTRY_TYPES,
     INJECTION_MODES,
     INJECTION_MODE_LABELS,
-    STORY_PLACE,
     badgeFor,
     buildTwinIndex,
+    compare,
+    compareList,
     disabledCount,
-    entryAt,
     entryFilterActive,
-    pairKey,
-    placeName,
-    releaseStoryCopy,
-    sameRef,
+    openComparison,
     setVisibleMode,
-    stateName,
     storyCopiesToDisable,
+    toggleDistinct,
+    toggleUse,
     twinsOf,
-    useThisOne,
     visibleEntries,
     visibleToggle,
   } = LorebookImportExport
@@ -107,13 +104,12 @@
   let sortBy = $state<LorebookImportExport.EntrySort>('lorebook')
   let reversed = $state(false)
 
-  /** The entry read in full, and the twin list it was opened from, whose first is the row's own. */
-  let reading = $state.raw<{ ref: EntryRef; list: EntryRef[] } | null>(null)
-  let readingTrigger = $state.raw<HTMLElement | null>(null)
-
-  type Replacement = Extract<LorebookImportExport.UseThisOne, { blocked: null }>
-  let confirming = $state(false)
-  let asked = $state.raw<{ ref: EntryRef; result: Replacement } | null>(null)
+  /** The entry read in full. */
+  let reading = $state.raw<number | null>(null)
+  let comparing = $state.raw<{ row: EntryRef; draft: LorebookImportExport.CompareDraft } | null>(
+    null,
+  )
+  let overlayTrigger = $state.raw<HTMLElement | null>(null)
 
   const refOf = (i: number): EntryRef => ({ place: own.id, index: i })
 
@@ -129,6 +125,10 @@
     pairs,
   })
   const twins = $derived(entries.map((_, i) => twinsOf({ places, index, pairs }, refOf(i))))
+  /** Marked pairs count here, so a mark can be released again. */
+  const comparable = entries.map(
+    (_, i) => compareList({ places, index, pairs: [] }, refOf(i)).length > 1,
+  )
   const badges = $derived(entries.map((_, i) => badgeFor(ctx, refOf(i))))
   const visible = $derived(
     visibleEntries(
@@ -205,67 +205,25 @@
     modes = modes.with(i, value)
   }
 
-  function read(ref: EntryRef, row: number, trigger: HTMLElement | null) {
-    readingTrigger = trigger
-    reading = { ref, list: [refOf(row), ...twins[row]] }
+  function openRow(i: number, trigger: HTMLElement | null) {
+    overlayTrigger = trigger
+    if (comparable[i]) comparing = { row: refOf(i), draft: openComparison(ctx, refOf(i), kept) }
+    else reading = i
   }
 
-  const readingEntry = $derived(reading && entryAt(ctx, reading.ref))
-  const replacement = $derived(reading && useThisOne(ctx, reading.ref, reading.list, kept))
-  const blockedReason = $derived.by(() => {
-    if (!reading || !readingEntry || !replacement?.blocked) return null
-    if (replacement.blocked === 'card') return `The card's ${readingEntry.name} is always imported.`
-    const place = ctx.places.find((p) => p.id === reading!.ref.place)!
-    return place.modes[reading.ref.index] === 'never'
-      ? `${readingEntry.name} is Disabled, so there is nothing to change.`
-      : `This is already the only ${readingEntry.name} in use.`
-  })
-
-  function markNotDuplicate() {
-    if (!reading) return
-    const { ref, list } = reading
-    pairs = [...pairs, pairKey(list[0], ref)]
-    if (ref.place === STORY_PLACE) kept = releaseStoryCopy(kept, ref.index, list[0])
+  function closeOverlay() {
     reading = null
+    comparing = null
   }
 
-  function askUseThisOne() {
-    if (!reading || !replacement || replacement.blocked) return
-    asked = { ref: reading.ref, result: replacement }
-    confirming = true
-  }
+  const comparison = $derived(comparing && compare(ctx, comparing.row, comparing.draft, kept))
 
-  function applyUseThisOne() {
-    if (!asked) return
-    selections = { ...selections, ...asked.result.selections }
-    kept = asked.result.kept
-    confirming = false
-  }
-
-  function askedTitle(ref: EntryRef): string {
-    const from =
-      ref.place === own.id
-        ? 'this book'
-        : ref.place === STORY_PLACE
-          ? 'the story'
-          : placeName(ctx, ref, own.id)
-    return `Use ${entryAt(ctx, ref).name} from ${from}?`
-  }
-
-  function askedDescription({ ref, result }: NonNullable<typeof asked>): string {
-    const { unselected, disablesStoryCopy, releasesStoryCopy } = result
-    const parts = [
-      unselected > 0
-        ? `${unselected} other selected ${unselected === 1 ? 'entry' : 'entries'} will be unselected.`
-        : disablesStoryCopy || releasesStoryCopy
-          ? ''
-          : `${entryAt(ctx, ref).name} will be selected; no other copy is.`,
-      disablesStoryCopy
-        ? "The story's copy will be set to Disabled in Context Inclusion when you import."
-        : '',
-      releasesStoryCopy ? "The story's copy will no longer be set to Disabled." : '',
-    ]
-    return parts.filter(Boolean).join(' ')
+  function applyComparison() {
+    if (!comparison) return
+    selections = { ...selections, ...comparison.selections }
+    pairs = comparison.pairs
+    kept = comparison.kept
+    comparing = null
   }
 
   function confirm() {
@@ -299,10 +257,14 @@
   {onCancel}
   {busy}
   {dirty}
-  overlay={reading ? fullText : undefined}
-  overlayActions={reading && reading.list.length > 1 ? fullTextActions : undefined}
-  overlayTrigger={readingTrigger}
-  onOverlayClose={() => (reading = null)}
+  overlay={comparison ? compareScreen : reading !== null ? fullText : undefined}
+  overlayTitle={comparison ? 'Compare duplicates' : undefined}
+  overlaySubtitle={comparison
+    ? `${comparison.inUse} of ${comparison.lines.length} in use`
+    : undefined}
+  overlayActions={comparison ? compareActions : undefined}
+  {overlayTrigger}
+  onOverlayClose={closeOverlay}
 >
   {#if duplicates > 0}
     <div
@@ -404,16 +366,14 @@
     {#each rows as { i, entry } (i)}
       <LorebookEntryPickerRow
         {entry}
-        entryRef={refOf(i)}
-        {ctx}
-        twins={twins[i]}
+        comparable={comparable[i]}
         badge={badges[i]}
         selected={selectedSet.has(i)}
         mode={modes[i]}
         lorebookMode={entry.injectionMode}
         onToggle={(checked) => setSelected(visibleToggle(selected, [i], checked))}
         onMode={(value) => setMode(i, value)}
-        onRead={(ref, trigger) => read(ref, i, trigger)}
+        onRead={(trigger) => openRow(i, trigger)}
       />
     {:else}
       <p class="text-muted-foreground py-6 text-center text-sm">
@@ -424,49 +384,40 @@
 </ActionModal>
 
 {#snippet fullText()}
-  {#if reading && readingEntry}
-    <div class="space-y-1">
-      <p class="flex items-baseline justify-between gap-3">
-        <span class="min-w-0 font-medium wrap-anywhere">{readingEntry.name}</span>
-        <span class="text-muted-foreground shrink-0 text-xs">{readingEntry.type}</span>
-      </p>
-      <p class="text-muted-foreground text-sm wrap-anywhere">
-        {placeName(ctx, reading.ref, own.id)} · {stateName(ctx, reading.ref)}
-      </p>
-    </div>
+  {#if reading !== null}
+    {const entry = $derived(entries[reading])}
+    <p class="flex items-baseline justify-between gap-3">
+      <span class="min-w-0 font-medium wrap-anywhere">{entry.name}</span>
+      <span class="text-muted-foreground shrink-0 text-xs">{entry.type}</span>
+    </p>
     <div class="min-h-0 flex-1 space-y-3 overflow-y-auto text-sm wrap-anywhere">
-      {#if readingEntry.aliases.length > 0}
-        <p><span class="text-muted-foreground">Aliases:</span> {readingEntry.aliases.join(', ')}</p>
+      {#if entry.aliases.length > 0}
+        <p><span class="text-muted-foreground">Aliases:</span> {entry.aliases.join(', ')}</p>
       {/if}
-      {#if readingEntry.keywords.length > 0}
-        <p>
-          <span class="text-muted-foreground">Keywords:</span>
-          {readingEntry.keywords.join(', ')}
-        </p>
+      {#if entry.keywords.length > 0}
+        <p><span class="text-muted-foreground">Keywords:</span> {entry.keywords.join(', ')}</p>
       {/if}
-      <p class="whitespace-pre-wrap">{readingEntry.description || 'No description.'}</p>
+      <p class="whitespace-pre-wrap">{entry.description || 'No description.'}</p>
     </div>
-    {#if reading.list.length > 1 && blockedReason}
-      <p class="text-muted-foreground text-sm">{blockedReason}</p>
-    {/if}
   {/if}
 {/snippet}
 
-{#snippet fullTextActions()}
-  {#if reading && !sameRef(reading.ref, reading.list[0])}
-    <Button variant="outline" class={PAIR_BUTTON} onclick={markNotDuplicate}>
-      Not a duplicate
-    </Button>
+{#snippet compareScreen()}
+  {#if comparing && comparison}
+    {const { row, draft } = $derived(comparing)}
+    <LorebookCompareList
+      {row}
+      {ctx}
+      lines={comparison.lines}
+      onUse={(ref) => (comparing = { row, draft: toggleUse(draft, ref) })}
+      onDistinct={(ref) => (comparing = { row, draft: toggleDistinct(draft, row, ref) })}
+    />
   {/if}
-  <Button class={PAIR_BUTTON} disabled={!!replacement?.blocked} onclick={askUseThisOne}>
-    Use this one
+{/snippet}
+
+{#snippet compareActions()}
+  <Button variant="outline" class={PAIR_BUTTON} onclick={closeOverlay}>Cancel</Button>
+  <Button class={PAIR_BUTTON} disabled={!comparison?.changed} onclick={applyComparison}>
+    Apply
   </Button>
 {/snippet}
-
-<ConfirmModal
-  bind:open={confirming}
-  onClosed={() => (asked = null)}
-  title={asked ? askedTitle(asked.ref) : ''}
-  description={asked ? askedDescription(asked) : ''}
-  action={{ label: 'Use', onConfirm: applyUseThisOne }}
-/>

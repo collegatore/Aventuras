@@ -25,6 +25,7 @@ export { importEntries } from './import/orchestrator'
 
 // Choosing entries
 export * from './selection'
+export * from './compare'
 
 // Export operations
 export { exportLorebook } from './export/write'

@@ -34,11 +34,16 @@ only suggests groups for review. Here a false match would silently leave an entr
 - The mark follows the current selections: it goes when the twin elsewhere is unselected.
 - In a wizard, a card's lorebook that joins later unselects its twins in the others, and removing a
   lorebook selects the entries that only it kept out, so neither leaves two copies or none.
-- "Use this one" keeps one entry of the list it was opened from. When that replaces a story's entry,
-  the story's copy is set to Disabled, and only once the kept entry is imported and not itself
-  Disabled, so the story is never left without an active copy.
-- "Not a duplicate" clears one pair. Cancel discards it, and it is never stored with the story or
-  the Vault.
+- Twins are pairs, not groups: A can match B and C while B and C do not match. The Compare screen
+  therefore shows one entry beside each of its twins, with the reason each pair matches.
+- "Use this one" picks one entry on that screen, and only the entries it matches there give way. A
+  card's copy cannot, so an entry that matches one cannot be picked.
+- When it replaces a story's entry, the story's copy is set to Disabled, and only once the picked
+  entry is imported and not itself Disabled, so the story is never left without an active copy.
+- "Not a duplicate" clears one pair, and only the reader sets or releases it. While it is set, that
+  entry cannot be picked. Setting it selects the compared entry once no other duplicate of it is in
+  use, since being one was why it started unselected. Cancel discards it, and it is never stored
+  with the story or the Vault.
 
 ### Consequences
 

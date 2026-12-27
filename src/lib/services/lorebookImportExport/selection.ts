@@ -125,7 +125,7 @@ export function buildTwinIndex(places: readonly EntryPlace[]): TwinIndex {
   return index
 }
 
-function placeOf(ctx: Pick<TwinContext, 'places'>, ref: EntryRef): EntryPlace {
+export function placeOf(ctx: Pick<TwinContext, 'places'>, ref: EntryRef): EntryPlace {
   return ctx.places.find((place) => place.id === ref.place)!
 }
 
@@ -188,14 +188,6 @@ export function placeName(ctx: Pick<TwinContext, 'places'>, ref: EntryRef, own: 
   return ref.place === own ? 'This book' : placeOf(ctx, ref).name
 }
 
-/** What the entry is there: selected or not, always imported, or its setting in the story. */
-export function stateName(ctx: Pick<TwinContext, 'places'>, ref: EntryRef): string {
-  const place = placeOf(ctx, ref)
-  if (place.kind === 'story') return INJECTION_MODE_LABELS[place.modes[ref.index]]
-  if (place.kind === 'card') return 'always imported'
-  return place.selected.includes(ref.index) ? 'selected' : 'unselected'
-}
-
 /** Entries with a twin anywhere, selected or not. */
 export function duplicateCount(ctx: TwinContext, placeId: string): number {
   const place = ctx.places.find((p) => p.id === placeId)
@@ -220,19 +212,6 @@ export interface KeptEntry {
   storyCopies: number[]
 }
 
-export type UseThisOne =
-  | { blocked: 'unchanged' | 'card' }
-  | {
-      blocked: null
-      /** New selection of each place that changes. */
-      selections: Record<string, number[]>
-      unselected: number
-      disablesStoryCopy: boolean
-      /** `ref` is a story's copy that an entry outside the list would have disabled. */
-      releasesStoryCopy: boolean
-      kept: KeptEntry[]
-    }
-
 /** Leaves the story's `copy` enabled: whatever was kept over it, or only `by`. */
 export function releaseStoryCopy(
   kept: readonly KeptEntry[],
@@ -246,72 +225,6 @@ export function releaseStoryCopy(
         : { ...entry, storyCopies: entry.storyCopies.filter((index) => index !== copy) },
     )
     .filter((entry) => entry.storyCopies.length > 0)
-}
-
-/** Selects `ref` and drops the rest of `list`, the twin list it was opened from. */
-export function useThisOne(
-  ctx: TwinContext,
-  ref: EntryRef,
-  list: readonly EntryRef[],
-  kept: readonly KeptEntry[],
-): UseThisOne {
-  const others = list.filter((other) => !sameRef(other, ref))
-  if (others.some((other) => placeOf(ctx, other).kind === 'card')) return { blocked: 'card' }
-
-  const place = placeOf(ctx, ref)
-  const dropped = others.filter(
-    (other) => placeOf(ctx, other).kind === 'lorebook' && isInUse(ctx, other),
-  )
-  const active = place.kind !== 'story' && place.modes[ref.index] !== 'never'
-  const storyCopies = active
-    ? others
-        .filter(
-          (other) =>
-            placeOf(ctx, other).kind === 'story' &&
-            placeOf(ctx, other).modes[other.index] !== 'never',
-        )
-        .map((other) => other.index)
-    : []
-  const alreadyKept = kept.find((entry) => sameRef(entry.ref, ref))?.storyCopies ?? []
-  const disablesStoryCopy = storyCopies.some((copy) => !alreadyKept.includes(copy))
-
-  // Twins are not transitive, so an entry outside the list can have been kept over this story copy.
-  const outside = kept.filter((entry) => !list.some((other) => sameRef(other, entry.ref)))
-  const releasesStoryCopy =
-    place.kind === 'story' &&
-    outside.some(
-      (entry) =>
-        entry.storyCopies.includes(ref.index) &&
-        isInUse(ctx, entry.ref) &&
-        placeOf(ctx, entry.ref).modes[entry.ref.index] !== 'never',
-    )
-
-  if (isInUse(ctx, ref) && dropped.length === 0 && !disablesStoryCopy && !releasesStoryCopy) {
-    return { blocked: 'unchanged' }
-  }
-
-  const selections: Record<string, number[]> = {}
-  for (const other of dropped) {
-    const current = selections[other.place] ?? placeOf(ctx, other).selected
-    selections[other.place] = current.filter((index) => index !== other.index)
-  }
-  if (!isInUse(ctx, ref)) {
-    selections[ref.place] = visibleToggle(
-      selections[ref.place] ?? place.selected,
-      [ref.index],
-      true,
-    )
-  }
-
-  const stillKept = place.kind === 'story' ? releaseStoryCopy(outside, ref.index) : outside
-  return {
-    blocked: null,
-    selections,
-    unselected: dropped.length,
-    disablesStoryCopy,
-    releasesStoryCopy,
-    kept: storyCopies.length > 0 ? [...stillKept, { ref, storyCopies }] : stillKept,
-  }
 }
 
 /** Indices of the story entries to disable: only for a kept entry that is imported and active. */

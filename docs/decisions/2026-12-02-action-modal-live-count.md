@@ -29,8 +29,9 @@ than a question of its own.
 
 - The subtitle is one line that counts what the body selects, updated live. It is never prose: a
   sentence belongs in the description.
-- The overlay covers the whole modal, header and buttons included, under a Back button.
-  Its own buttons use the modal's button row, so they sit where the modal's do.
+- The overlay covers the whole modal, header and buttons included, under a Back button. One that
+  asks for a choice has a title and its own Cancel and action instead of Back, in the modal's button
+  row, so they sit where the modal's do.
 - Escape, Android's back press and a click outside close the overlay first, not the modal.
 - The focus moves to Back when the overlay opens, and returns to the control that opened it.
 

@@ -16,7 +16,6 @@ import {
   setVisibleMode,
   storyCopiesToDisable,
   twinsOf,
-  useThisOne,
   visibleEntries,
   visibleToggle,
   type EntryListQuery,
@@ -24,7 +23,6 @@ import {
   type EntryRef,
   type PlaceEntry,
   type TwinContext,
-  type UseThisOne,
 } from './selection'
 
 function entry(name: string, type: EntryType = 'character', aliases: string[] = []): PlaceEntry {
@@ -57,11 +55,6 @@ function context(places: EntryPlace[], pairs: string[] = []): TwinContext {
 }
 
 const ref = (placeId: string, index = 0): EntryRef => ({ place: placeId, index })
-
-function acted(result: UseThisOne) {
-  if (result.blocked) throw new Error(`blocked: ${result.blocked}`)
-  return result
-}
 
 describe('twins', () => {
   it('needs the same type', () => {
@@ -168,92 +161,7 @@ describe('badgeFor and leftOut', () => {
   })
 })
 
-describe('useThisOne', () => {
-  it('keeps an incoming copy and marks the enabled story copy', () => {
-    const ctx = context([
-      place('a', [entry('Tobin'), entry('Tobin')], { selected: [1] }),
-      story([entry('Tobin')]),
-    ])
-    const list = [ref('a', 0), ref('a', 1), ref('story')]
-    const result = acted(useThisOne(ctx, ref('a', 0), list, []))
-    expect(result.selections).toEqual({ a: [0] })
-    expect(result.unselected).toBe(1)
-    expect(result.disablesStoryCopy).toBe(true)
-    expect(result.kept).toEqual([{ ref: ref('a', 0), storyCopies: [0] }])
-  })
-
-  it('keeps the story copy as it is and forgets an incoming one kept before', () => {
-    const ctx = context([place('a', [entry('Tobin')]), story([entry('Tobin')])])
-    const list = [ref('a'), ref('story')]
-    const kept = [{ ref: ref('a'), storyCopies: [0] }]
-    const result = acted(useThisOne(ctx, ref('story'), list, kept))
-    expect(result.selections).toEqual({ a: [] })
-    expect(result.disablesStoryCopy).toBe(false)
-    expect(result.kept).toEqual([])
-  })
-
-  it('does not mark a story copy that is already Disabled', () => {
-    const ctx = context([
-      place('a', [entry('Tobin')], { selected: [] }),
-      story([entry('Tobin')], ['never']),
-    ])
-    const result = acted(useThisOne(ctx, ref('a'), [ref('a'), ref('story')], []))
-    expect(result.disablesStoryCopy).toBe(false)
-    expect(result.kept).toEqual([])
-  })
-
-  it('unselects a twin in another lorebook', () => {
-    const ctx = context([
-      place('a', [entry('Mara'), entry('Tobin')]),
-      place('b', [entry('Tobin')], { selected: [] }),
-    ])
-    const result = acted(useThisOne(ctx, ref('b'), [ref('b'), ref('a', 1)], []))
-    expect(result.selections).toEqual({ a: [0], b: [0] })
-  })
-
-  it('drops the whole list, even entries that are not twins of the one kept', () => {
-    const entries = [entry('Mara Venn', 'character', ['Mara']), entry('Mara'), entry('mara venn')]
-    const ctx = context([place('a', entries)])
-    expect(twinsOf(ctx, ref('a', 1))).toEqual([ref('a', 0)])
-    const list = [ref('a', 0), ...twinsOf(ctx, ref('a', 0))]
-    const result = acted(useThisOne(ctx, ref('a', 1), list, []))
-    expect(result.selections).toEqual({ a: [1] })
-    expect(result.unselected).toBe(2)
-  })
-
-  it('is blocked by another entry from a card, but can keep the card entry itself', () => {
-    const ctx = context([
-      place('card', [entry('Tobin')], { kind: 'card', selected: [] }),
-      place('a', [entry('Tobin')]),
-    ])
-    const list = [ref('a'), ref('card')]
-    expect(useThisOne(ctx, ref('a'), list, [])).toEqual({ blocked: 'card' })
-    expect(acted(useThisOne(ctx, ref('card'), list, [])).selections).toEqual({ a: [] })
-  })
-
-  it('is blocked when nothing would change', () => {
-    const list = [ref('a'), ref('story')]
-    const disabledCopy = context([place('a', [entry('Tobin')]), story([entry('Tobin')], ['never'])])
-    expect(useThisOne(disabledCopy, ref('a'), list, [])).toEqual({ blocked: 'unchanged' })
-
-    const enabledCopy = context([place('a', [entry('Tobin')]), story([entry('Tobin')])])
-    const kept = [{ ref: ref('a'), storyCopies: [0] }]
-    expect(useThisOne(enabledCopy, ref('a'), list, kept)).toEqual({ blocked: 'unchanged' })
-  })
-
-  it('releases a story copy that an entry outside the list was kept over', () => {
-    const ctx = context([
-      place('a', [entry('Tobin'), entry('Captain')], { selected: [0] }),
-      story([entry('Captain Tobin', 'character', ['Tobin', 'Captain'])]),
-    ])
-    const list = [ref('a', 1), ...twinsOf(ctx, ref('a', 1))]
-    expect(list).toEqual([ref('a', 1), ref('story')])
-    const kept = [{ ref: ref('a', 0), storyCopies: [0] }]
-    const result = acted(useThisOne(ctx, ref('story'), list, kept))
-    expect(result).toMatchObject({ unselected: 0, releasesStoryCopy: true, kept: [] })
-    expect(useThisOne(ctx, ref('story'), list, result.kept)).toEqual({ blocked: 'unchanged' })
-  })
-
+describe('kept entries', () => {
   it('releases a story copy from one kept entry, leaving its other copies and other entries', () => {
     const kept = [
       { ref: ref('a', 0), storyCopies: [0, 1] },

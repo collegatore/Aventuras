@@ -1,52 +1,31 @@
 <script lang="ts">
   import type { EntryInjectionMode } from '#lib/types/index.ts'
   import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
-  import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts'
   import * as Select from '#lib/components/ui/select/index.ts'
   import { Badge } from '#lib/components/ui/badge/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
-  import { ChevronDown } from '@lucide/svelte'
 
-  const { INJECTION_MODES, INJECTION_MODE_LABELS, placeName, stateName, sameRef, entryAt } =
-    LorebookImportExport
+  const { INJECTION_MODES, INJECTION_MODE_LABELS } = LorebookImportExport
 
   interface Props {
     entry: LorebookImportExport.PlaceEntry
-    entryRef: LorebookImportExport.EntryRef
-    ctx: LorebookImportExport.TwinContext
-    twins: readonly LorebookImportExport.EntryRef[]
+    /** Whether it has possible duplicates to compare with, marked ones included. */
+    comparable: boolean
     badge: string | null
     selected: boolean
     mode: EntryInjectionMode
     lorebookMode: EntryInjectionMode
     onToggle: (selected: boolean) => void
     onMode: (mode: EntryInjectionMode) => void
-    onRead: (ref: LorebookImportExport.EntryRef, trigger: HTMLElement | null) => void
+    onRead: (trigger: HTMLElement | null) => void
   }
 
-  let {
-    entry,
-    entryRef,
-    ctx,
-    twins,
-    badge,
-    selected,
-    mode,
-    lorebookMode,
-    onToggle,
-    onMode,
-    onRead,
-  }: Props = $props()
+  let { entry, comparable, badge, selected, mode, lorebookMode, onToggle, onMode, onRead }: Props =
+    $props()
 
   const uid = $props.id()
   let trigger = $state<HTMLButtonElement | null>(null)
-
-  function where(ref: LorebookImportExport.EntryRef): string {
-    if (sameRef(ref, entryRef)) return 'This entry'
-    const name = placeName(ctx, ref, entryRef.place)
-    return ref.place === entryRef.place ? `${name}, #${ref.index + 1}` : name
-  }
 </script>
 
 <div class="flex gap-3 py-3">
@@ -98,44 +77,15 @@
         </Select.Content>
       </Select.Root>
 
-      {#if twins.length === 0}
-        <Button
-          variant="outline"
-          size="sm"
-          class="h-8 text-xs"
-          bind:ref={trigger}
-          onclick={() => onRead(entryRef, trigger)}
-        >
-          Show full text
-        </Button>
-      {:else}
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger>
-            {#snippet child({ props })}
-              <Button {...props} variant="outline" size="sm" class="h-8 text-xs" bind:ref={trigger}>
-                Compare
-                <ChevronDown class="size-3.5 opacity-50" />
-              </Button>
-            {/snippet}
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content
-            align="end"
-            class="max-h-(--bits-dropdown-menu-content-available-height) w-72 overflow-y-auto"
-          >
-            {#each [entryRef, ...twins] as ref (`${ref.place}#${ref.index}`)}
-              <DropdownMenu.Item onSelect={() => onRead(ref, trigger)}>
-                <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="wrap-anywhere">{entryAt(ctx, ref).name}</span>
-                  <span class="text-muted-foreground text-xs wrap-anywhere">{where(ref)}</span>
-                </span>
-                <span class="text-muted-foreground shrink-0 pl-3 text-xs">
-                  {stateName(ctx, ref)}
-                </span>
-              </DropdownMenu.Item>
-            {/each}
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
-      {/if}
+      <Button
+        variant="outline"
+        size="sm"
+        class="h-8 text-xs"
+        bind:ref={trigger}
+        onclick={() => onRead(trigger)}
+      >
+        {comparable ? 'Compare' : 'Show full text'}
+      </Button>
     </div>
   </div>
 </div>

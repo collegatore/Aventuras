@@ -60,10 +60,12 @@
      */
     alternative?: Snippet<[leaveFor: (next: () => void) => void]>
     /**
-     * Covers the whole modal, under a Back button, while given: for text read in full. Escape and
-     * an outside click close it instead of the modal.
+     * Covers the whole modal while given, under a Back button, or under `overlayTitle` when it has
+     * buttons to leave by. Escape and an outside click close it instead of the modal.
      */
     overlay?: Snippet
+    overlayTitle?: string
+    overlaySubtitle?: string
     /** The overlay's buttons, each with `PAIR_BUTTON`, placed where the modal's own are. */
     overlayActions?: Snippet
     onOverlayClose?: () => void
@@ -99,6 +101,8 @@
     titleIcon,
     alternative,
     overlay,
+    overlayTitle,
+    overlaySubtitle,
     overlayActions,
     onOverlayClose,
     overlayTrigger,
@@ -129,6 +133,7 @@
   let timer: ReturnType<typeof setTimeout> | null = null
   let frame = $state<HTMLDivElement | null>(null)
   let overlayBack = $state<HTMLButtonElement | null>(null)
+  let overlaySurface = $state<HTMLElement | null>(null)
   /** Scrolls on a phone, where the buttons scroll with the body. */
   let outerScroller = $state<HTMLDivElement | null>(null)
   /** Scrolls from 768px up, between the pinned header and buttons. */
@@ -351,7 +356,11 @@
     overlayShown = !!overlay
     const trigger = untrack(() => overlayTrigger)
     void tick().then(() => {
-      const target = overlayShown ? overlayBack : trigger?.isConnected ? trigger : frame
+      const target = overlayShown
+        ? (overlayBack ?? overlaySurface)
+        : trigger?.isConnected
+          ? trigger
+          : frame
       target?.focus({ preventScroll: true })
     })
   })
@@ -539,18 +548,32 @@
     </div>
 
     {#if overlay}
-      <div class="bg-background absolute inset-0 z-30 flex flex-col rounded-[inherit]">
-        <div class="flex min-h-0 flex-1 flex-col gap-3 px-6 py-4">
-          <Button
-            variant="text"
-            size="sm"
-            class="-ml-1 h-8 w-fit px-1 text-xs"
-            bind:ref={overlayBack}
-            onclick={() => onOverlayClose?.()}
-          >
-            <ChevronLeft class="size-4" />
-            Back
-          </Button>
+      <div
+        bind:this={overlaySurface}
+        tabindex="-1"
+        class="bg-background absolute inset-0 z-30 flex flex-col rounded-[inherit] outline-none"
+      >
+        {#if overlayTitle}
+          <ModalHeader title={overlayTitle} subtitle={overlaySubtitle} />
+        {/if}
+        <div
+          class={cn(
+            'flex min-h-0 flex-1 flex-col gap-3 px-6 py-4',
+            overlayTitle && 'overflow-y-auto',
+          )}
+        >
+          {#if !overlayTitle}
+            <Button
+              variant="text"
+              size="sm"
+              class="-ml-1 h-8 w-fit px-1 text-xs"
+              bind:ref={overlayBack}
+              onclick={() => onOverlayClose?.()}
+            >
+              <ChevronLeft class="size-4" />
+              Back
+            </Button>
+          {/if}
           {@render overlay()}
         </div>
         {#if overlayActions}
