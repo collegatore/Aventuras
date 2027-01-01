@@ -6,6 +6,7 @@
   import { User, Archive, MapPin, Link } from '@lucide/svelte'
   import { normalizeImageDataUrl } from '#lib/utils/image.ts'
   import { Badge } from '#lib/components/ui/badge/index.ts'
+  import { cn } from '#lib/utils/cn.ts'
   import * as Avatar from '#lib/components/ui/avatar/index.ts'
   import VaultListItem from './shared/VaultListItem.svelte'
   import VaultBrowser from './shared/VaultBrowser.svelte'
@@ -20,9 +21,26 @@
     selectedId?: string | null
     disabledIds?: string[] // IDs that should be disabled/marked as added
     onNavigateToVault?: () => void
+    /** By the ID of each added item: whether its "Review" button warns of a conflict. */
+    reviews?: Record<string, boolean>
+    onReview?: (id: string) => void
+    /** Makes an added item removable by pressing it again, instead of disabled. */
+    onDeselect?: (id: string) => void
   }
 
-  let { type, onSelect, selectedId = null, disabledIds = [], onNavigateToVault }: Props = $props()
+  let {
+    type,
+    onSelect,
+    selectedId = null,
+    disabledIds = [],
+    onNavigateToVault,
+    reviews = {},
+    onReview,
+    onDeselect,
+  }: Props = $props()
+
+  // "Added" and "Review" stack, so they share a size.
+  const LOREBOOK_CHIP = 'w-14 shrink-0 rounded border py-0.5 text-center text-xs'
 
   // Store Selection
 
@@ -157,12 +175,34 @@
       </VaultListItem>
     {:else if type === 'lorebook'}
       {@const book = item as VaultLorebook}
+      {#snippet review()}
+        <button
+          type="button"
+          class={cn(
+            LOREBOOK_CHIP,
+            // A near miss would take the lorebook out.
+            'after:absolute after:-inset-2',
+            'focus-visible:ring-ring cursor-pointer transition-colors focus-visible:ring-2 focus-visible:outline-none',
+            reviews[book.id]
+              ? 'border-amber-700/80 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:border-amber-500/70 dark:text-amber-500'
+              : 'border-primary/80 bg-primary/10 text-primary hover:bg-primary/20',
+          )}
+          aria-label={`Review ${book.name}`}
+          onclick={() => onReview?.(book.id)}
+        >
+          Review
+        </button>
+      {/snippet}
       <VaultListItem
         title={book.name}
         subtitle={`${book.entries.length} entries`}
+        reserveAction={!!onReview}
+        action={onReview && book.id in reviews ? review : undefined}
         selected={isSelected(book.id)}
-        disabled={isDisabled(book.id)}
-        onclick={() => handleSelect(book)}
+        disabled={isDisabled(book.id) && !onDeselect}
+        added={onDeselect && isDisabled(book.id)}
+        onclick={() =>
+          onDeselect && isDisabled(book.id) ? onDeselect(book.id) : handleSelect(book)}
       >
         {#snippet icon()}
           <Archive class="text-accent-400 h-5 w-5" />
@@ -179,7 +219,9 @@
           {#if isSelected(book.id)}
             <Badge variant="default" class="h-5 px-1.5 text-[10px]">Selected</Badge>
           {:else if isDisabled(book.id)}
-            <div class="text-muted-foreground bg-muted rounded px-1.5 py-0.5 text-xs">Added</div>
+            <div class={cn(LOREBOOK_CHIP, 'text-muted-foreground bg-muted border-transparent')}>
+              Added
+            </div>
           {/if}
         {/snippet}
       </VaultListItem>

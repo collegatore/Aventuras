@@ -1,13 +1,5 @@
 <script lang="ts">
-  import {
-    Archive,
-    Loader2,
-    FileJson,
-    ChevronRight,
-    AlertCircle,
-    X,
-    BookOpen,
-  } from '@lucide/svelte'
+  import { AlertCircle, Archive, BookOpen } from '@lucide/svelte'
   import LorebookEntryPicker, {
     type PickedEntries,
   } from '#lib/components/lorebook/LorebookEntryPicker.svelte'
@@ -17,17 +9,15 @@
     selectedEntries,
   } from '#lib/stores/wizard/lorebookItems.ts'
   import UniversalVaultBrowser from '#lib/components/vault/UniversalVaultBrowser.svelte'
-  import type { EntryType, VaultLorebook } from '#lib/types/index.ts'
+  import type { VaultLorebook } from '#lib/types/index.ts'
   import type { ImportedLorebookItem } from '../wizardTypes'
-  import { getTypeCounts, getTypeColor } from '../wizardTypes'
+  import { getTypeCounts } from '../wizardTypes'
+  import ImportedLorebookRow from '../ImportedLorebookRow.svelte'
 
   import * as Card from '#lib/components/ui/card/index.ts'
   import * as Alert from '#lib/components/ui/alert/index.ts'
-  import * as Collapsible from '#lib/components/ui/collapsible/index.ts'
-  import { Button, buttonVariants } from '#lib/components/ui/button/index.ts'
+  import { Button } from '#lib/components/ui/button/index.ts'
   import { Badge } from '#lib/components/ui/badge/index.ts'
-  import { Progress } from '#lib/components/ui/progress/index.ts'
-  import { cn } from '#lib/utils/cn.ts'
 
   interface Props {
     importedLorebooks: ImportedLorebookItem[]
@@ -53,14 +43,27 @@
     onNavigateToVault,
   }: Props = $props()
 
-  // Get list of vault lorebook IDs that have been imported
-  const importedVaultLorebookIds = $derived(
-    importedLorebooks.map((lb) => lb.vaultId).filter((id): id is string => !!id),
-  )
-
   // Combined summary for display
   const importedEntries = $derived(selectedEntries(importedLorebooks))
   const summaries = $derived(choiceSummaries(importedLorebooks, notDuplicates))
+
+  let rows = $state<Record<string, ImportedLorebookRow | null>>({})
+  const addedFromVault = $derived(importedLorebooks.filter((lb) => lb.vaultId))
+  const reviews = $derived(
+    Object.fromEntries(addedFromVault.map((lb) => [lb.vaultId, !!summaries[lb.id].duplicates])),
+  )
+
+  const byVaultId = (vaultId: string) => importedLorebooks.find((lb) => lb.vaultId === vaultId)
+
+  function review(vaultId: string) {
+    const lorebook = byVaultId(vaultId)
+    if (lorebook) rows[lorebook.id]?.reveal()
+  }
+
+  function deselect(vaultId: string) {
+    const lorebook = byVaultId(vaultId)
+    if (lorebook) onRemoveLorebook(lorebook.id)
+  }
 
   let choosingId = $state<string | null>(null)
   const choosing = $derived(importedLorebooks.find((lb) => lb.id === choosingId))
@@ -105,7 +108,10 @@
     type="lorebook"
     onSelect={onSelectFromVault}
     {onNavigateToVault}
-    disabledIds={importedVaultLorebookIds}
+    disabledIds={addedFromVault.map((lb) => lb.vaultId!)}
+    {reviews}
+    onReview={review}
+    onDeselect={deselect}
   />
 </div>
 
@@ -147,162 +153,14 @@
 
     <div class="grid gap-3">
       {#each importedLorebooks as lorebook (lorebook.id)}
-        <Collapsible.Root
-          open={lorebook.expanded}
-          onOpenChange={() => onToggleExpanded(lorebook.id)}
-          class="group"
-        >
-          <Card.Root
-            class={cn(
-              'border-muted-foreground/20 bg-muted/10 overflow-hidden transition-all',
-              lorebook.isLoading && 'animate-pulse',
-            )}
-          >
-            <!-- Main Row -->
-            <div class="flex items-center gap-3 p-2">
-              <!-- Expand Toggle -->
-              <Collapsible.Trigger
-                class={cn(
-                  buttonVariants({ variant: 'ghost', size: 'icon' }),
-                  'text-muted-foreground hover:text-foreground h-8 w-8 shrink-0 p-0',
-                )}
-                disabled={lorebook.isLoading}
-              >
-                <ChevronRight
-                  class={cn(
-                    'h-4 w-4 transition-transform duration-200',
-                    lorebook.expanded && 'rotate-90',
-                  )}
-                />
-              </Collapsible.Trigger>
-
-              <!-- Icon -->
-              <div class="bg-secondary shrink-0 rounded-md p-2">
-                {#if lorebook.isLoading}
-                  <Loader2 class="text-primary h-4 w-4 animate-spin" />
-                {:else}
-                  <FileJson class="text-primary h-4 w-4" />
-                {/if}
-              </div>
-
-              <!-- Info -->
-              <div class="grid min-w-0 flex-1 gap-1">
-                <div class="flex items-center gap-2">
-                  <span class="truncate text-sm font-medium">
-                    {lorebook.filename.replace(' (from Vault)', '')}
-                  </span>
-                  {#if lorebook.result.warnings.length > 0 && !lorebook.isLoading}
-                    <Badge
-                      variant="outline"
-                      class="h-5 border-amber-500/50 px-1 py-0 text-[10px] text-amber-600 dark:text-amber-500"
-                    >
-                      {lorebook.result.warnings.length} Warnings
-                    </Badge>
-                  {/if}
-                </div>
-
-                {#if lorebook.isLoading}
-                  <div class="space-y-1.5">
-                    <p class="text-muted-foreground flex justify-between text-xs">
-                      <span>{lorebook.loadingMessage || 'Processing...'}</span>
-                      {#if lorebook.classificationProgress}
-                        <span>
-                          {Math.round(
-                            (lorebook.classificationProgress.current /
-                              lorebook.classificationProgress.total) *
-                              100,
-                          )}%
-                        </span>
-                      {/if}
-                    </p>
-                    {#if lorebook.classificationProgress}
-                      <Progress
-                        value={(lorebook.classificationProgress.current /
-                          lorebook.classificationProgress.total) *
-                          100}
-                        class="h-1.5"
-                      />
-                    {/if}
-                  </div>
-                {:else}
-                  <div class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
-                    <span>{summaries[lorebook.id].count}</span>
-                    {#if !lorebook.expanded}
-                      <span class="text-muted-foreground/30">•</span>
-                      <span class="truncate opacity-70">
-                        {Object.entries(getTypeCounts(selectedEntries([lorebook])))
-                          .filter(([, c]) => c > 0)
-                          .map(([t, c]) => `${c} ${t}`)
-                          .join(', ')}
-                      </span>
-                    {/if}
-                  </div>
-                  {#if summaries[lorebook.id].duplicates}
-                    <p class="text-xs text-amber-700 dark:text-amber-500">
-                      {summaries[lorebook.id].duplicates}
-                    </p>
-                  {/if}
-                {/if}
-              </div>
-
-              <!-- Remove Action -->
-              {#if !lorebook.isLoading}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="text-muted-foreground hover:text-destructive can-hover:opacity-0 h-8 w-8 transition-opacity group-hover:opacity-100"
-                  onclick={() => onRemoveLorebook(lorebook.id)}
-                  title="Remove"
-                >
-                  <X class="h-4 w-4" />
-                </Button>
-              {/if}
-            </div>
-
-            <!-- Expanded Details -->
-            <Collapsible.Content>
-              <div class="bg-muted/30 border-t p-3">
-                <!-- Stats Grid -->
-                <div class="flex flex-wrap gap-2">
-                  {#each Object.entries(getTypeCounts(selectedEntries( [lorebook] ))) as [type, count] (type)}
-                    {#if count > 0}
-                      <Badge variant="outline" class="bg-background/50 gap-2 px-2.5 font-normal">
-                        <span class={cn('shrink-0', getTypeColor(type as EntryType))}>●</span>
-                        <span class="truncate capitalize">{type}</span>
-                        <span class="text-muted-foreground font-mono opacity-75">{count}</span>
-                      </Badge>
-                    {/if}
-                  {/each}
-                </div>
-
-                {#if lorebook.source !== 'card'}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    class="mt-3"
-                    onclick={() => (choosingId = lorebook.id)}
-                  >
-                    Choose entries
-                  </Button>
-                {/if}
-
-                {#if lorebook.result.warnings.length > 0}
-                  <Alert.Root variant="destructive" class="py-2">
-                    <AlertCircle class="h-4 w-4" />
-                    <Alert.Description class="text-xs">
-                      {lorebook.result.warnings.length} warning(s) occurred during import.
-                      <ul class="mt-1 list-inside list-disc">
-                        {#each lorebook.result.warnings.slice(0, 3) as warning, i (i)}
-                          <li>{warning}</li>
-                        {/each}
-                      </ul>
-                    </Alert.Description>
-                  </Alert.Root>
-                {/if}
-              </div>
-            </Collapsible.Content>
-          </Card.Root>
-        </Collapsible.Root>
+        <ImportedLorebookRow
+          bind:this={rows[lorebook.id]}
+          {lorebook}
+          summary={summaries[lorebook.id]}
+          onToggleExpanded={() => onToggleExpanded(lorebook.id)}
+          onChoose={() => (choosingId = lorebook.id)}
+          onRemove={() => onRemoveLorebook(lorebook.id)}
+        />
       {/each}
     </div>
 

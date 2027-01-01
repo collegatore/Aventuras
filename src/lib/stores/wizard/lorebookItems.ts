@@ -105,8 +105,10 @@ export function applyPicked(
 }
 
 export interface ChoiceSummary {
-  /** "50 of 57 entries · 5 disabled" */
+  /** "50 of 57 entries", or "57 entries" when all are selected. */
   count: string
+  /** "5 disabled" */
+  disabled: string | null
   /** "2 possible duplicates, 1 left out", on every lorebook that has one, whichever copy is kept. */
   duplicates: string | null
 }
@@ -122,14 +124,16 @@ export function choiceSummaries(
       const total = `${item.entries.length} ${item.entries.length === 1 ? 'entry' : 'entries'}`
       const isCard = item.source === 'card'
       const disabled = isCard ? 0 : disabledCount(item.modes, item.selected)
-      const count = isCard ? total : `${item.selected.length} of ${total}`
+      const isPartial = !isCard && item.selected.length < item.entries.length
+      const count = isPartial ? `${item.selected.length} of ${total}` : total
       const found = duplicateCount(ctx, item.id)
       const left = isCard ? 0 : leftOut(ctx, item.id)
       const duplicates = `${found} possible ${found === 1 ? 'duplicate' : 'duplicates'}`
       return [
         item.id,
         {
-          count: disabled > 0 ? `${count} · ${disabled} disabled` : count,
+          count,
+          disabled: disabled > 0 ? `${disabled} disabled` : null,
           duplicates:
             found === 0 ? null : left > 0 ? `${duplicates}, ${left} left out` : duplicates,
         },

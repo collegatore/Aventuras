@@ -81,9 +81,31 @@ describe('addCardLorebook', () => {
     const items = add(add([], 'a', ['Mara', 'Tobin']), 'card', ['Tobin'], 'card')
     expect(selections(items)).toEqual({ a: [0], card: [0] })
     expect(choiceSummaries(items, [])).toEqual({
-      a: { count: '1 of 2 entries', duplicates: '1 possible duplicate, 1 left out' },
-      card: { count: '1 entry', duplicates: '1 possible duplicate' },
+      a: {
+        count: '1 of 2 entries',
+        disabled: null,
+        duplicates: '1 possible duplicate, 1 left out',
+      },
+      card: {
+        count: '1 entry',
+        disabled: null,
+        duplicates: '1 possible duplicate',
+      },
     })
     expect(selections(removeLorebookItem(items, 'card', []))).toEqual({ a: [0, 1] })
+  })
+})
+
+describe('choiceSummaries', () => {
+  it('counts "x of y" only when an entry is unselected', () => {
+    const [item] = add([], 'a', ['Mara', 'Tobin'])
+    const summary = (change: Partial<ImportedLorebookItem>) =>
+      choiceSummaries([{ ...item, ...change }], []).a
+    expect(summary({})).toEqual({ count: '2 entries', disabled: null, duplicates: null })
+    expect(summary({ selected: [0] })).toMatchObject({ count: '1 of 2 entries', duplicates: null })
+    expect(summary({ modes: ['never', 'keyword'] })).toMatchObject({
+      count: '2 entries',
+      disabled: '1 disabled',
+    })
   })
 })

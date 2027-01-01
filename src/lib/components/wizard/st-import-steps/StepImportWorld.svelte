@@ -1,17 +1,7 @@
 <script lang="ts">
-  import {
-    MapPin,
-    Sparkles,
-    Loader2,
-    AlertCircle,
-    Archive,
-    BookOpen,
-    X,
-    ChevronRight,
-  } from '@lucide/svelte'
+  import { MapPin, Sparkles, Loader2, AlertCircle, Archive, BookOpen } from '@lucide/svelte'
   import * as Card from '#lib/components/ui/card/index.ts'
   import * as Alert from '#lib/components/ui/alert/index.ts'
-  import * as Collapsible from '#lib/components/ui/collapsible/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Textarea } from '#lib/components/ui/textarea/index.ts'
   import { Label } from '#lib/components/ui/label/index.ts'
@@ -27,9 +17,9 @@
   } from '#lib/stores/wizard/lorebookItems.ts'
   import UniversalVaultBrowser from '#lib/components/vault/UniversalVaultBrowser.svelte'
   import type { ExpandedSetting } from '#lib/services/ai/sdk/index.ts'
-  import type { EntryType, VaultLorebook } from '#lib/types/index.ts'
+  import type { VaultLorebook } from '#lib/types/index.ts'
   import type { ImportedLorebookItem } from '../wizardTypes'
-  import { getTypeCounts, getTypeColor } from '../wizardTypes'
+  import ImportedLorebookRow from '../ImportedLorebookRow.svelte'
 
   interface Props {
     settingSeed: string
@@ -70,9 +60,23 @@
 
   let choosingId = $state<string | null>(null)
   const choosing = $derived(importedLorebooks.find((lb) => lb.id === choosingId))
-  const importedVaultIds = $derived(
-    importedLorebooks.map((lb) => lb.vaultId).filter((id): id is string => !!id),
+  let rows = $state<Record<string, ImportedLorebookRow | null>>({})
+  const addedFromVault = $derived(importedLorebooks.filter((lb) => lb.vaultId))
+  const reviews = $derived(
+    Object.fromEntries(addedFromVault.map((lb) => [lb.vaultId, !!summaries[lb.id].duplicates])),
   )
+
+  const byVaultId = (vaultId: string) => importedLorebooks.find((lb) => lb.vaultId === vaultId)
+
+  function review(vaultId: string) {
+    const lorebook = byVaultId(vaultId)
+    if (lorebook) rows[lorebook.id]?.reveal()
+  }
+
+  function deselect(vaultId: string) {
+    const lorebook = byVaultId(vaultId)
+    if (lorebook) onRemoveLorebook(lorebook.id)
+  }
 </script>
 
 <div class="space-y-5">
@@ -163,7 +167,10 @@
               onSelectLorebookFromVault(item as VaultLorebook)
               showVaultBrowser = false
             }}
-            disabledIds={importedVaultIds}
+            disabledIds={addedFromVault.map((lb) => lb.vaultId!)}
+            {reviews}
+            onReview={review}
+            onDeselect={deselect}
           />
         </Card.Content>
       </Card.Root>
@@ -174,71 +181,14 @@
       <ScrollArea class="max-h-[200px]">
         <div class="space-y-2 pr-2">
           {#each importedLorebooks as lorebook (lorebook.id)}
-            <Collapsible.Root
-              open={lorebook.expanded}
-              onOpenChange={() => onToggleLorebookExpanded(lorebook.id)}
-            >
-              <div class="border-border rounded-lg border">
-                <Collapsible.Trigger class="flex w-full items-center justify-between p-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <ChevronRight
-                      class="text-muted-foreground h-4 w-4 transition-transform {lorebook.expanded
-                        ? 'rotate-90'
-                        : ''}"
-                    />
-                    <span class="text-sm font-medium">{lorebook.filename}</span>
-                    <Badge variant="outline" class="text-xs">
-                      {summaries[lorebook.id].count}
-                    </Badge>
-                    {#if summaries[lorebook.id].duplicates}
-                      <Badge
-                        variant="outline"
-                        class="border-amber-500/40 text-xs text-amber-700 dark:text-amber-500"
-                      >
-                        {summaries[lorebook.id].duplicates}
-                      </Badge>
-                    {/if}
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onclick={(e) => {
-                      e.stopPropagation()
-                      onRemoveLorebook(lorebook.id)
-                    }}
-                  >
-                    <X class="h-3 w-3" />
-                  </Button>
-                </Collapsible.Trigger>
-                <Collapsible.Content>
-                  <div class="border-t p-3">
-                    <div class="flex flex-wrap gap-2">
-                      {#each Object.entries(getTypeCounts(selectedEntries( [lorebook] ))) as [type, count] (type)}
-                        {#if count > 0}
-                          <Badge
-                            variant="secondary"
-                            class="text-xs {getTypeColor(type as EntryType)}"
-                          >
-                            {type}: {count}
-                          </Badge>
-                        {/if}
-                      {/each}
-                    </div>
-                    <!-- ADR(entries-from-aventuras-lorebooks): the card's own lorebook imports whole. -->
-                    {#if lorebook.source !== 'card'}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        class="mt-3"
-                        onclick={() => (choosingId = lorebook.id)}
-                      >
-                        Choose entries
-                      </Button>
-                    {/if}
-                  </div>
-                </Collapsible.Content>
-              </div>
-            </Collapsible.Root>
+            <ImportedLorebookRow
+              bind:this={rows[lorebook.id]}
+              {lorebook}
+              summary={summaries[lorebook.id]}
+              onToggleExpanded={() => onToggleLorebookExpanded(lorebook.id)}
+              onChoose={() => (choosingId = lorebook.id)}
+              onRemove={() => onRemoveLorebook(lorebook.id)}
+            />
           {/each}
         </div>
       </ScrollArea>
