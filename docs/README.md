@@ -25,11 +25,17 @@ the `AGENTS.md` their `scope` generates or an `ADR(slug)` comment. New decisions
 - Store each style review on the narration it ran after and read it from the current path, so
   reviews roll back and branch with entries and a failure never replaces guidance.
   [style-reviews-live-on-entries](decisions/2026-12-04-style-reviews-live-on-entries.md)
+- Prefix schema objects uniformly: tables and views by area, everything else by kind.
+  [uniform-schema-prefixes](decisions/2026-12-29-uniform-schema-prefixes.md)
 
 ## build-release: Builds, CI caching, signing, updates, and releases
 
 - Create releases only with the Create Release workflow, and let nothing else bypass the
   repository's rulesets. [releases-run-in-actions](decisions/2026-12-22-releases-run-in-actions.md)
+- Pin one Rust version for the whole repository, used by every developer, build and check.
+  [one-rust-version](decisions/2026-12-30-one-rust-version.md)
+- PR checks must be independent of each other. GitHub counts a skipped job as passed.
+  [pr-checks-are-independent](decisions/2026-12-30-pr-checks-are-independent.md)
 
 ## ai-providers: AI services, providers, models, and prompt assembly
 

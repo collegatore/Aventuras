@@ -1,6 +1,6 @@
 [package]
 name = "aventura"
-version = "0.7.14-pre.1"
+version = "0.7.14"
 description = "AI-powered adventure and creative writing frontend"
 authors = ["Contributors"]
 edition = "2024"
@@ -57,4 +57,5 @@ futures-util = "0.3"
 tauri-plugin-http = { version = "2", default-features = false, features = ["rustls-tls-native-roots"] }
 
 [dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 tokio = { version = "1", features = ["macros"] }

@@ -26,7 +26,8 @@ import type {
   WorldStateMark,
   WorldStateRecord,
 } from '#lib/types/index.ts'
-import { database, type DbStatement } from '#lib/services/database.ts'
+import { database } from '#lib/services/database.ts'
+import type { DbStatement } from '#lib/services/dbStatement.ts'
 import { errMessage } from '#lib/utils/error.ts'
 import {
   changeRecord,
@@ -824,7 +825,7 @@ class StoryStore {
       throw new Error(`Story not found: ${storyId}`)
     }
 
-    // Clean up any orphaned embedded_images before loading
+    // Clean up any orphaned story_entry_images before loading
     // (fixes FK constraint issues from older data)
     await database.cleanupOrphanedEmbeddedImages()
     if (seq !== this.storyLoadSeq) return
@@ -5359,6 +5360,20 @@ class StoryStore {
   /** True while a generation holds the branch. Drives the switch affordances. */
   get isGenerationLeaseHeld(): boolean {
     return this.generationLease !== null
+  }
+
+  /**
+   * One notion of busy for every control that changes entries, so none offers what the store will
+   * refuse. The lease, not just `isGenerating`: that flag is unset while a turn is prepared and
+   * while a stopped one drains. A retry restore rewrites the same entries, so it counts too.
+   */
+  get entriesLocked(): boolean {
+    return (
+      ui.isGenerating ||
+      ui.regeneratePending ||
+      this.isRetryInProgress ||
+      this.isGenerationLeaseHeld
+    )
   }
 
   /** True while the lease is held by a manual entry delete rather than a generation. */
