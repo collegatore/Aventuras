@@ -1,27 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import type { EntryInjectionMode, EntryType } from '#lib/types/index.ts'
 import {
-  badgeFor,
   buildTwinIndex,
   chosenEntries,
   disabledCount,
-  duplicateCount,
+  duplicateState,
   entryFilterActive,
+  flaggedCounts,
   initialSelection,
   isTwin,
-  leftOut,
+  markOf,
   pairKey,
-  pairsWithout,
+  pruneUsed,
   releaseStoryCopy,
+  resolutionsWithout,
   setVisibleMode,
   storyCopiesToDisable,
   twinsOf,
+  unmarkedTwinsOf,
   visibleEntries,
   visibleToggle,
   type EntryListQuery,
   type EntryPlace,
   type EntryRef,
   type PlaceEntry,
+  type Resolutions,
   type TwinContext,
 } from './selection'
 
@@ -43,15 +46,15 @@ function place(id: string, entries: PlaceEntry[], over: Partial<EntryPlace> = {}
 
 function story(entries: PlaceEntry[], modes?: EntryInjectionMode[]): EntryPlace {
   return place('story', entries, {
-    name: 'In story',
+    name: 'this story',
     kind: 'story',
     selected: [],
     ...(modes && { modes }),
   })
 }
 
-function context(places: EntryPlace[], pairs: string[] = []): TwinContext {
-  return { places, index: buildTwinIndex(places), pairs }
+function context(places: EntryPlace[], resolved: Resolutions = {}): TwinContext {
+  return { places, index: buildTwinIndex(places), resolved }
 }
 
 const ref = (placeId: string, index = 0): EntryRef => ({ place: placeId, index })
@@ -80,16 +83,26 @@ describe('twins', () => {
     expect(twinsOf(ctx, ref('a'))).toEqual([ref('a', 2), ref('b')])
   })
 
-  it('leaves out a pair marked as not a duplicate, in both directions', () => {
+  it('lists a marked pair, but not among the unmarked twins', () => {
     const places = [place('a', [entry('Tobin')]), place('b', [entry('Tobin')])]
-    const ctx = context(places, [pairKey(ref('b'), ref('a'))])
-    expect(twinsOf(ctx, ref('a'))).toEqual([])
-    expect(twinsOf(ctx, ref('b'))).toEqual([])
+    const ctx = context(places, { [pairKey(ref('b'), ref('a'))]: 'accepted' })
+    expect(twinsOf(ctx, ref('a'))).toEqual([ref('b')])
+    expect(markOf(ctx, ref('a'), ref('b'))).toBe('accepted')
+    expect(unmarkedTwinsOf(ctx, ref('a'))).toEqual([])
+    expect(unmarkedTwinsOf(ctx, ref('b'))).toEqual([])
   })
 
-  it('drops the pairs of a removed place only', () => {
+  it("does not pair two entries of one card, but pairs each with another lorebook's", () => {
+    const card = place('card', [entry('Tobin'), entry('Tobin')], { kind: 'card', selected: [] })
+    expect(twinsOf(context([card]), ref('card'))).toEqual([])
+    const ctx = context([card, place('a', [entry('Tobin')])])
+    expect(twinsOf(ctx, ref('a'))).toEqual([ref('card', 0), ref('card', 1)])
+  })
+
+  it('drops the resolutions of a removed place only', () => {
     const kept = pairKey(ref('a'), ref('c'))
-    expect(pairsWithout([pairKey(ref('a'), ref('b')), kept], 'b')).toEqual([kept])
+    const resolved: Resolutions = { [pairKey(ref('a'), ref('b'))]: 'used', [kept]: 'distinct' }
+    expect(resolutionsWithout(resolved, 'b')).toEqual({ [kept]: 'distinct' })
   })
 })
 
@@ -117,47 +130,68 @@ describe('initialSelection', () => {
   })
 })
 
-describe('badgeFor and leftOut', () => {
-  it('names the other lorebook while its copy is selected', () => {
-    const first = place('Ashfall', [entry('Tobin')])
-    const second = place('Salt Road', [entry('Tobin')], { selected: [] })
-    expect(badgeFor(context([first, second]), ref('Salt Road'))).toBe('Ashfall')
-    expect(badgeFor(context([first, second]), ref('Ashfall'))).toBeNull()
+describe('duplicateState', () => {
+  const key = pairKey(ref('a'), ref('b'))
+  const two = (a: number[], b: number[], resolved?: Resolutions) =>
+    context(
+      [
+        place('a', [entry('Tobin')], { selected: a }),
+        place('b', [entry('Tobin')], { selected: b }),
+      ],
+      resolved,
+    )
 
-    const unselected = { ...first, selected: [] }
-    expect(badgeFor(context([unselected, second]), ref('Salt Road'))).toBeNull()
+  it('flags both entries until the pair is resolved, one unselected or not', () => {
+    for (const ctx of [two([0], [0]), two([0], [])]) {
+      expect(duplicateState(ctx, ref('a'))).toBe('flagged')
+      expect(duplicateState(ctx, ref('b'))).toBe('flagged')
+    }
+    expect(duplicateState(two([0], [], { [key]: 'used' }), ref('b'))).toBe('resolved')
+    expect(duplicateState(two([0], [0], { [key]: 'accepted' }), ref('b'))).toBe('resolved')
   })
 
-  it('reads "This book" for a selected twin in the same lorebook', () => {
-    const ctx = context([place('a', [entry('Tobin'), entry('Tobin')])])
-    expect(badgeFor(ctx, ref('a', 0))).toBe('This book')
-    expect(badgeFor(ctx, ref('a', 1))).toBe('This book')
-  })
-
-  it('names a place elsewhere first and counts the other places', () => {
-    const ctx = context([
-      place('a', [entry('Tobin'), entry('Tobin')]),
-      story([entry('Tobin'), entry('Tobin')]),
-    ])
-    expect(badgeFor(ctx, ref('a'))).toBe('In story +1')
-  })
-
-  it('counts a card as wholly selected', () => {
-    const ctx = context([
-      place('card', [entry('Tobin')], { kind: 'card', selected: [] }),
+  it('resolves a pair while neither entry is in use', () => {
+    expect(duplicateState(two([], []), ref('a'))).toBe('resolved')
+    const disabled = context([
       place('a', [entry('Tobin')], { selected: [] }),
+      story([entry('Tobin')], ['never']),
     ])
-    expect(badgeFor(ctx, ref('a'))).toBe('card')
+    expect(duplicateState(disabled, ref('a'))).toBe('resolved')
   })
 
-  it('counts unselected entries with a twin in use, not other unselected ones', () => {
-    const ctx = context([
+  it('is null without twins, and flagged while one of several pairs is open', () => {
+    const places = [
       place('a', [entry('Tobin'), entry('Mara')]),
-      place('b', [entry('Tobin'), entry('Mara'), entry('Ash')], { selected: [1] }),
-    ])
-    expect(leftOut(ctx, 'b')).toBe(1)
-    expect(duplicateCount(ctx, 'a')).toBe(2)
-    expect(duplicateCount(ctx, 'b')).toBe(2)
+      place('b', [entry('Tobin')]),
+      place('c', [entry('Tobin')]),
+    ]
+    expect(duplicateState(context(places), ref('a', 1))).toBeNull()
+    expect(duplicateState(context(places, { [key]: 'distinct' }), ref('a'))).toBe('flagged')
+  })
+
+  it('forgets a choice once both are in use again, but not a mark', () => {
+    expect(pruneUsed(two([0], [], { [key]: 'used' }))).toEqual({ [key]: 'used' })
+    expect(pruneUsed(two([0], [0], { [key]: 'used' }))).toEqual({})
+    expect(pruneUsed(two([0], [0], { [key]: 'distinct' }))).toEqual({ [key]: 'distinct' })
+  })
+
+  it('counts a story copy as given way while the entry used over it is selected', () => {
+    const pair = pairKey(ref('a'), ref('story'))
+    const ctx = context([place('a', [entry('Tobin')]), story([entry('Tobin')])], { [pair]: 'used' })
+    expect(pruneUsed(ctx, [{ ref: ref('a'), storyCopies: [0] }])).toEqual({ [pair]: 'used' })
+    expect(pruneUsed(ctx)).toEqual({})
+  })
+
+  it('counts flagged entries, and those of them left out', () => {
+    const ctx = context(
+      [
+        place('a', [entry('Tobin'), entry('Mara'), entry('Old')]),
+        place('b', [entry('Tobin'), entry('Mara'), entry('Old'), entry('Ash')], { selected: [1] }),
+      ],
+      { [pairKey(ref('a', 2), ref('b', 2))]: 'used' },
+    )
+    expect(flaggedCounts(ctx, 'a')).toEqual({ flagged: 2, leftOut: 0 })
+    expect(flaggedCounts(ctx, 'b')).toEqual({ flagged: 2, leftOut: 1 })
   })
 })
 

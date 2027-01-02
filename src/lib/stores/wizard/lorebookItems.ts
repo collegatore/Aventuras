@@ -6,12 +6,13 @@ const {
   buildTwinIndex,
   chosenEntries,
   disabledCount,
-  duplicateCount,
+  flaggedCounts,
   initialSelection,
   isInUse,
-  leftOut,
   lorebookModes,
-  twinsOf,
+  pruneUsed,
+  resolutionsWithout,
+  unmarkedTwinsOf,
 } = LorebookImportExport
 
 export function lorebookPlaces(items: ImportedLorebookItem[]): LorebookImportExport.EntryPlace[] {
@@ -61,17 +62,19 @@ export function addCardLorebook(
 export function removeLorebookItem(
   items: ImportedLorebookItem[],
   id: string,
-  pairs: string[],
+  resolved: LorebookImportExport.Resolutions,
 ): ImportedLorebookItem[] {
   const index = buildTwinIndex(lorebookPlaces(items))
   let current = items
   for (const item of items) {
     if (item.id === id || item.source === 'card') continue
     // Rebuilt for each lorebook, so of several with the same twin only the first takes its place.
-    const ctx = { places: lorebookPlaces(current), index, pairs }
+    const ctx = { places: lorebookPlaces(current), index, resolved }
     const freed = item.entries.flatMap((_, i) => {
       if (item.selected.includes(i)) return []
-      const inUse = twinsOf(ctx, { place: item.id, index: i }).filter((twin) => isInUse(ctx, twin))
+      const inUse = unmarkedTwinsOf(ctx, { place: item.id, index: i }).filter((twin) =>
+        isInUse(ctx, twin),
+      )
       return inUse.length > 0 && inUse.every((twin) => twin.place === id) ? [i] : []
     })
     if (freed.length === 0) continue
@@ -79,6 +82,21 @@ export function removeLorebookItem(
     current = current.map((other) => (other.id === item.id ? { ...other, selected } : other))
   }
   return current.filter((item) => item.id !== id)
+}
+
+/** What `removeLorebookItem` leaves settled among `remaining`, which can hold both copies again. */
+export function remainingResolutions(
+  remaining: ImportedLorebookItem[],
+  removedId: string,
+  resolved: LorebookImportExport.Resolutions,
+): LorebookImportExport.Resolutions {
+  const places = lorebookPlaces(remaining)
+  const ctx = {
+    places,
+    index: buildTwinIndex(places),
+    resolved: resolutionsWithout(resolved, removedId),
+  }
+  return pruneUsed(ctx)
 }
 
 export function selectedEntries(items: ImportedLorebookItem[]): ImportedLorebookItem['entries'] {
@@ -94,13 +112,12 @@ export function contextEntries(
 
 export function applyPicked(
   items: ImportedLorebookItem[],
-  id: string,
   picked: PickedEntries,
 ): ImportedLorebookItem[] {
   return items.map((item) => ({
     ...item,
     selected: picked.selections[item.id] ?? item.selected,
-    modes: item.id === id ? picked.modes : item.modes,
+    modes: picked.modes[item.id] ?? item.modes,
   }))
 }
 
@@ -109,16 +126,16 @@ export interface ChoiceSummary {
   count: string
   /** "5 disabled" */
   disabled: string | null
-  /** "2 possible duplicates, 1 left out", on every lorebook that has one, whichever copy is kept. */
+  /** "2 possible duplicates, 1 left out": the unresolved ones, whichever copy is kept. */
   duplicates: string | null
 }
 
 export function choiceSummaries(
   items: ImportedLorebookItem[],
-  pairs: string[],
+  resolved: LorebookImportExport.Resolutions,
 ): Record<string, ChoiceSummary> {
   const places = lorebookPlaces(items)
-  const ctx = { places, index: buildTwinIndex(places), pairs }
+  const ctx = { places, index: buildTwinIndex(places), resolved }
   return Object.fromEntries(
     items.map((item) => {
       const total = `${item.entries.length} ${item.entries.length === 1 ? 'entry' : 'entries'}`
@@ -126,8 +143,7 @@ export function choiceSummaries(
       const disabled = isCard ? 0 : disabledCount(item.modes, item.selected)
       const isPartial = !isCard && item.selected.length < item.entries.length
       const count = isPartial ? `${item.selected.length} of ${total}` : total
-      const found = duplicateCount(ctx, item.id)
-      const left = isCard ? 0 : leftOut(ctx, item.id)
+      const { flagged: found, leftOut: left } = flaggedCounts(ctx, item.id)
       const duplicates = `${found} possible ${found === 1 ? 'duplicate' : 'duplicates'}`
       return [
         item.id,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
   import { AlertCircle, Archive, BookOpen } from '@lucide/svelte'
   import LorebookEntryPicker, {
     type PickedEntries,
@@ -21,8 +22,8 @@
 
   interface Props {
     importedLorebooks: ImportedLorebookItem[]
-    notDuplicates: string[]
-    onChooseEntries: (id: string, picked: PickedEntries) => void
+    resolvedDuplicates: LorebookImportExport.Resolutions
+    onChooseEntries: (picked: PickedEntries) => void
     importError: string | null
     onSelectFromVault: (lorebook: VaultLorebook) => void
     onRemoveLorebook: (id: string) => void
@@ -33,7 +34,7 @@
 
   let {
     importedLorebooks,
-    notDuplicates,
+    resolvedDuplicates,
     onChooseEntries,
     importError,
     onSelectFromVault,
@@ -45,7 +46,7 @@
 
   // Combined summary for display
   const importedEntries = $derived(selectedEntries(importedLorebooks))
-  const summaries = $derived(choiceSummaries(importedLorebooks, notDuplicates))
+  const summaries = $derived(choiceSummaries(importedLorebooks, resolvedDuplicates))
 
   let rows = $state<Record<string, ImportedLorebookRow | null>>({})
   const addedFromVault = $derived(importedLorebooks.filter((lb) => lb.vaultId))
@@ -197,9 +198,9 @@
     placeId={choosing.id}
     entries={choosing.entries}
     places={lorebookPlaces(importedLorebooks)}
-    pairs={notDuplicates}
+    resolved={resolvedDuplicates}
     onConfirm={(picked) => {
-      if (choosingId) onChooseEntries(choosingId, picked)
+      onChooseEntries(picked)
       choosingId = null
     }}
     onCancel={() => (choosingId = null)}

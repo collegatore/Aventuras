@@ -5,13 +5,14 @@
 -->
 <script lang="ts" module>
   import type { EntryInjectionMode } from '#lib/types/index.ts'
+  import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
 
   export interface PickedEntries {
     /** Every lorebook's selection by place id, since "Use this one" can change another's. */
     selections: Record<string, number[]>
-    /** Context Inclusion of this lorebook's entries. */
-    modes: EntryInjectionMode[]
-    pairs: string[]
+    /** Every lorebook's Context Inclusion by place id, since Compare can change another's. */
+    modes: Record<string, EntryInjectionMode[]>
+    resolved: LorebookImportExport.Resolutions
     /** Indices of the story's entries to set to Disabled once the chosen ones are saved. */
     storyCopies: number[]
   }
@@ -19,8 +20,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { Download, ChevronDown, TriangleAlert } from '@lucide/svelte'
-  import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
+  import { CircleCheck, Download, ChevronDown, TriangleAlert } from '@lucide/svelte'
   import { getResponsiveModalContext } from '#lib/components/ui/responsive-modal/index.ts'
   import ActionModal from '#lib/components/shared/ActionModal.svelte'
   import ListShowingNotice from '#lib/components/shared/ListShowingNotice.svelte'
@@ -30,6 +30,7 @@
   import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
+  import { cn } from '#lib/utils/cn.ts'
   import LorebookCompareList from './LorebookCompareList.svelte'
   import LorebookEntryPickerRow from './LorebookEntryPickerRow.svelte'
 
@@ -37,16 +38,17 @@
     ENTRY_TYPES,
     INJECTION_MODES,
     INJECTION_MODE_LABELS,
-    badgeFor,
     buildTwinIndex,
     compare,
-    compareList,
     disabledCount,
+    duplicateState,
     entryFilterActive,
     openComparison,
+    pruneUsed,
+    setMode,
     setVisibleMode,
     storyCopiesToDisable,
-    toggleDistinct,
+    toggleMark,
     toggleUse,
     twinsOf,
     visibleEntries,
@@ -65,7 +67,7 @@
     entries: readonly LorebookImportExport.ImportedEntry[]
     /** Everywhere a twin can be, this lorebook included. */
     places: readonly LorebookImportExport.EntryPlace[]
-    pairs?: readonly string[]
+    resolved?: LorebookImportExport.Resolutions
     busy?: boolean
     onConfirm: (picked: PickedEntries) => void
     onCancel: () => void
@@ -76,7 +78,7 @@
     placeId,
     entries: entriesProp,
     places: placesProp,
-    pairs: pairsProp = [],
+    resolved: resolvedProp = {},
     busy = false,
     onConfirm,
     onCancel,
@@ -95,13 +97,13 @@
   const index = buildTwinIndex(places)
   const opened = {
     selections: Object.fromEntries(places.map((place) => [place.id, [...place.selected]])),
-    modes: [...own.modes],
-    pairs: untrack(() => [...pairsProp]),
+    modes: Object.fromEntries(places.map((place) => [place.id, [...place.modes]])),
+    resolved: untrack(() => resolvedProp),
   }
 
   let selections = $state.raw<Record<string, number[]>>(opened.selections)
-  let modes = $state.raw<EntryInjectionMode[]>(opened.modes)
-  let pairs = $state.raw<string[]>(opened.pairs)
+  let allModes = $state.raw<Record<string, EntryInjectionMode[]>>(opened.modes)
+  let resolved = $state.raw<LorebookImportExport.Resolutions>(opened.resolved)
   let kept = $state.raw<LorebookImportExport.KeptEntry[]>([])
 
   let search = $state('')
@@ -120,21 +122,22 @@
 
   const selected = $derived(selections[own.id])
   const selectedSet = $derived(new Set(selected))
-  const ctx = $derived({
+  const modes = $derived(allModes[own.id])
+  const contextWith = (chosen: Record<string, number[]>) => ({
     places: places.map((place) => ({
       ...place,
-      selected: selections[place.id],
-      modes: place.id === own.id ? modes : place.modes,
+      selected: chosen[place.id],
+      modes: allModes[place.id],
     })),
     index,
-    pairs,
+    resolved,
   })
-  const twins = $derived(entries.map((_, i) => twinsOf({ places, index, pairs }, refOf(i))))
-  /** Marked pairs count here, so a mark can be released again. */
-  const comparable = entries.map(
-    (_, i) => compareList({ places, index, pairs: [] }, refOf(i)).length > 1,
-  )
-  const badges = $derived(entries.map((_, i) => badgeFor(ctx, refOf(i))))
+  const ctx = $derived(contextWith(selections))
+  // Which entries match never changes while the picker is open.
+  const twins = entries.map((_, i) => twinsOf({ places, index, resolved: {} }, refOf(i)))
+  const duplicates = twins.filter((list) => list.length > 0).length
+  const states = $derived(entries.map((_, i) => duplicateState(ctx, refOf(i), kept)))
+  const flagged = $derived(states.filter((state) => state === 'flagged').length)
   const visible = $derived(
     visibleEntries(
       entries,
@@ -149,8 +152,13 @@
   const disabled = $derived(disabledCount(modes, selected))
 
   const filterActive = $derived(entryFilterActive(ticked))
-  const duplicates = $derived(twins.filter((list) => list.length > 0).length)
   const duplicatesOnly = $derived(ticked.includes('duplicates'))
+  const duplicatesTitle = $derived.by(() => {
+    const noun = duplicates === 1 ? 'duplicate' : 'duplicates'
+    if (flagged === 0) return `${duplicates} possible ${noun} resolved`
+    if (flagged === duplicates) return `${duplicates} possible ${noun}`
+    return `${flagged} of ${duplicates} possible ${noun} not resolved`
+  })
   const duplicatesNote = $derived.by(() => {
     if (!twins.some((list) => list.some((twin) => twin.place !== own.id))) {
       return 'Some entries match each other by name or alias.'
@@ -188,13 +196,22 @@
     { label: 'Context Inclusion', options: MODE_OPTIONS },
   ])
 
+  const sameResolutions = (
+    a: LorebookImportExport.Resolutions,
+    b: LorebookImportExport.Resolutions,
+  ) =>
+    Object.keys(a).length === Object.keys(b).length &&
+    Object.entries(a).every(([key, value]) => b[key] === value)
   const sameList = <T,>(a: readonly T[], b: readonly T[]) =>
     a.length === b.length && a.every((value, i) => value === b[i])
   const dirty = $derived(
     kept.length > 0 ||
-      !sameList(modes, opened.modes) ||
-      !sameList(pairs, opened.pairs) ||
-      places.some((place) => !sameList(selections[place.id], opened.selections[place.id])),
+      !sameResolutions(resolved, opened.resolved) ||
+      places.some(
+        (place) =>
+          !sameList(selections[place.id], opened.selections[place.id]) ||
+          !sameList(allModes[place.id], opened.modes[place.id]),
+      ),
   )
 
   function reviewDuplicates() {
@@ -203,16 +220,19 @@
   }
 
   function setSelected(next: number[]) {
-    selections = { ...selections, [own.id]: next }
+    const chosen = { ...selections, [own.id]: next }
+    resolved = pruneUsed(contextWith(chosen), kept)
+    selections = chosen
   }
 
-  function setMode(i: number, value: EntryInjectionMode) {
-    modes = modes.with(i, value)
+  function setModes(next: EntryInjectionMode[]) {
+    allModes = { ...allModes, [own.id]: next }
   }
 
   function openRow(i: number, trigger: HTMLElement | null) {
     overlayTrigger = trigger
-    if (comparable[i]) comparing = { row: refOf(i), draft: openComparison(ctx, refOf(i), kept) }
+    if (twins[i].length > 0)
+      comparing = { row: refOf(i), draft: openComparison(ctx, refOf(i), kept) }
     else reading = i
   }
 
@@ -226,7 +246,8 @@
   function applyComparison() {
     if (!comparison) return
     selections = { ...selections, ...comparison.selections }
-    pairs = comparison.pairs
+    allModes = { ...allModes, ...comparison.modes }
+    resolved = comparison.resolved
     kept = comparison.kept
     comparing = null
   }
@@ -234,8 +255,8 @@
   function confirm() {
     onConfirm({
       selections,
-      modes,
-      pairs,
+      modes: allModes,
+      resolved,
       storyCopies: storyCopiesToDisable(kept, selected, modes),
     })
   }
@@ -273,15 +294,24 @@
 >
   {#if duplicates > 0}
     <div
-      class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3"
+      class={cn(
+        'flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border p-3',
+        flagged > 0 && 'border-amber-500/40 bg-amber-500/5',
+      )}
     >
       <div class="flex min-w-56 flex-1 gap-3">
-        <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-500" />
+        {#if flagged > 0}
+          <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-500" />
+        {:else}
+          <CircleCheck class="text-muted-foreground mt-0.5 size-4 shrink-0" />
+        {/if}
         <div class="space-y-1 text-sm">
-          <p class="font-medium text-amber-700 dark:text-amber-500">
-            {duplicates} possible {duplicates === 1 ? 'duplicate' : 'duplicates'}
+          <p class={cn('font-medium', flagged > 0 && 'text-amber-700 dark:text-amber-500')}>
+            {duplicatesTitle}
           </p>
-          <p class="text-muted-foreground">{duplicatesNote}</p>
+          {#if flagged > 0}
+            <p class="text-muted-foreground">{duplicatesNote}</p>
+          {/if}
         </div>
       </div>
       <Button variant="outline" size="sm" onclick={reviewDuplicates}>
@@ -351,14 +381,14 @@
           </DropdownMenu.GroupHeading>
           {#each INJECTION_MODES as value, index (index)}
             <DropdownMenu.Item
-              onSelect={() => (modes = setVisibleMode(modes, entries, selected, visible, value))}
+              onSelect={() => setModes(setVisibleMode(modes, entries, selected, visible, value))}
             >
               {INJECTION_MODE_LABELS[value]}
             </DropdownMenu.Item>
           {/each}
           <DropdownMenu.Separator />
           <DropdownMenu.Item
-            onSelect={() => (modes = setVisibleMode(modes, entries, selected, visible, 'lorebook'))}
+            onSelect={() => setModes(setVisibleMode(modes, entries, selected, visible, 'lorebook'))}
           >
             As in lorebook
           </DropdownMenu.Item>
@@ -371,13 +401,12 @@
     {#each rows as { i, entry } (i)}
       <LorebookEntryPickerRow
         {entry}
-        comparable={comparable[i]}
-        badge={badges[i]}
+        duplicate={states[i]}
         selected={selectedSet.has(i)}
         mode={modes[i]}
         lorebookMode={entry.injectionMode}
         onToggle={(checked) => setSelected(visibleToggle(selected, [i], checked))}
-        onMode={(value) => setMode(i, value)}
+        onMode={(value) => setModes(modes.with(i, value))}
         onRead={(trigger) => openRow(i, trigger)}
       />
     {:else}
@@ -415,7 +444,8 @@
       {ctx}
       lines={comparison.lines}
       onUse={(ref) => (comparing = { row, draft: toggleUse(draft, ref) })}
-      onDistinct={(ref) => (comparing = { row, draft: toggleDistinct(draft, row, ref) })}
+      onMark={(ref, mark) => (comparing = { row, draft: toggleMark(draft, row, ref, mark) })}
+      onMode={(ref, value) => (comparing = { row, draft: setMode(draft, ref, value) })}
     />
   {/if}
 {/snippet}

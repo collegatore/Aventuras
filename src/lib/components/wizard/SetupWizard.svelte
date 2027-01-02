@@ -442,8 +442,8 @@
       {:else if wizard.currentStep === 6}
         <Step2Lorebook
           importedLorebooks={wizard.narrative.importedLorebooks}
-          notDuplicates={wizard.narrative.notDuplicates}
-          onChooseEntries={(id, picked) => wizard.narrative.chooseEntries(id, picked)}
+          resolvedDuplicates={wizard.narrative.resolvedDuplicates}
+          onChooseEntries={(picked) => wizard.narrative.chooseEntries(picked)}
           importError={wizard.narrative.importError}
           onSelectFromVault={(l) => wizard.narrative.addLorebookFromVault(l)}
           onRemoveLorebook={(id) => wizard.narrative.removeLorebook(id)}

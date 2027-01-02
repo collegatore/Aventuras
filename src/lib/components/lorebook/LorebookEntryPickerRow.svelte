@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { EntryInjectionMode } from '#lib/types/index.ts'
   import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
+  import { cn } from '#lib/utils/cn.ts'
   import * as Select from '#lib/components/ui/select/index.ts'
   import { Badge } from '#lib/components/ui/badge/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
@@ -10,9 +11,8 @@
 
   interface Props {
     entry: LorebookImportExport.PlaceEntry
-    /** Whether it has possible duplicates to compare with, marked ones included. */
-    comparable: boolean
-    badge: string | null
+    /** Whether it has possible duplicates to compare with, and any of them is unresolved. */
+    duplicate: 'flagged' | 'resolved' | null
     selected: boolean
     mode: EntryInjectionMode
     lorebookMode: EntryInjectionMode
@@ -21,8 +21,7 @@
     onRead: (trigger: HTMLElement | null) => void
   }
 
-  let { entry, comparable, badge, selected, mode, lorebookMode, onToggle, onMode, onRead }: Props =
-    $props()
+  let { entry, duplicate, selected, mode, lorebookMode, onToggle, onMode, onRead }: Props = $props()
 
   const uid = $props.id()
   let trigger = $state<HTMLButtonElement | null>(null)
@@ -40,10 +39,23 @@
         <span class="min-w-0 text-sm font-medium wrap-anywhere">{entry.name}</span>
         <span class="text-muted-foreground shrink-0 text-xs">{entry.type}</span>
       </span>
-      {#if badge}
-        <Badge variant="outline" class="max-w-full font-normal wrap-anywhere">
-          Possible duplicate · {badge}
-        </Badge>
+      {#if duplicate}
+        <span class="flex flex-wrap gap-1.5">
+          <Badge
+            variant="outline"
+            class={cn(
+              'font-normal',
+              duplicate === 'flagged'
+                ? 'border-amber-500/50 text-amber-700 dark:text-amber-500'
+                : 'text-muted-foreground',
+            )}
+          >
+            Possible duplicate
+          </Badge>
+          {#if duplicate === 'resolved'}
+            <Badge variant="outline" class="text-muted-foreground font-normal">Resolved</Badge>
+          {/if}
+        </span>
       {/if}
     </label>
     {#if entry.description}
@@ -84,7 +96,7 @@
         bind:ref={trigger}
         onclick={() => onRead(trigger)}
       >
-        {comparable ? 'Compare' : 'Show full text'}
+        {duplicate ? 'Compare' : 'Show full text'}
       </Button>
     </div>
   </div>

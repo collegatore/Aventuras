@@ -50,7 +50,7 @@
       const chosen = LorebookImportExport.chosenEntries(
         entries,
         picked.selections[lorebook.id],
-        picked.modes,
+        picked.modes[lorebook.id],
       )
       const count = await story.addLorebookEntries(
         LorebookImportExport.convertToEntries(chosen, 'import'),

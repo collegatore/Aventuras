@@ -31,11 +31,16 @@ export interface EntryRef {
   index: number
 }
 
+/** The reader's own word on a pair: a false alarm, or real duplicates they will manage. */
+export type PairMark = 'distinct' | 'accepted'
+
+/** How pairs of twins were settled, by `pairKey`; `used` is one copy chosen over the other. */
+export type Resolutions = Readonly<Record<string, PairMark | 'used'>>
+
 export interface TwinContext {
   places: readonly EntryPlace[]
   index: TwinIndex
-  /** Pairs marked "Not a duplicate", as `pairKey` strings. */
-  pairs: readonly string[]
+  resolved: Resolutions
 }
 
 /** Every entry by its name and aliases; built once, since selections do not change it. */
@@ -46,7 +51,7 @@ export const STORY_PLACE = 'story'
 export function storyPlace(entries: readonly Entry[]): EntryPlace {
   return {
     id: STORY_PLACE,
-    name: 'In story',
+    name: 'this story',
     kind: 'story',
     entries: entries.map((entry) => ({
       name: entry.name,
@@ -60,7 +65,7 @@ export function storyPlace(entries: readonly Entry[]): EntryPlace {
   }
 }
 
-function refKey(ref: EntryRef): string {
+export function refKey(ref: EntryRef): string {
   return `${ref.place}#${ref.index}`
 }
 
@@ -89,8 +94,22 @@ export function pairKey(a: EntryRef, b: EntryRef): string {
   return [refKey(a), refKey(b)].sort().join('|')
 }
 
-export function pairsWithout(pairs: readonly string[], place: string): string[] {
-  return pairs.filter((pair) => !pair.split('|').some((key) => key.startsWith(`${place}#`)))
+function refsOf(key: string): EntryRef[] {
+  return key.split('|').map((ref) => {
+    const at = ref.lastIndexOf('#')
+    return { place: ref.slice(0, at), index: Number(ref.slice(at + 1)) }
+  })
+}
+
+export function resolutionsWithout(resolved: Resolutions, place: string): Resolutions {
+  return Object.fromEntries(
+    Object.entries(resolved).filter(([key]) => refsOf(key).every((ref) => ref.place !== place)),
+  )
+}
+
+export function markOf(ctx: TwinContext, a: EntryRef, b: EntryRef): PairMark | null {
+  const resolution = ctx.resolved[pairKey(a, b)]
+  return resolution === 'used' ? null : (resolution ?? null)
 }
 
 type Named = Pick<PlaceEntry, 'name' | 'type' | 'aliases'>
@@ -147,11 +166,20 @@ function matches(ctx: TwinContext, entry: Named): EntryRef[] {
   )
 }
 
-/** Selected or not, its own lorebook included. */
+/**
+ * Selected or not, marked or not, its own lorebook included. Two entries of one card do not count,
+ * since both are always imported, nor do two of the story's.
+ */
 export function twinsOf(ctx: TwinContext, ref: EntryRef): EntryRef[] {
+  const ownCounts = placeOf(ctx, ref).kind === 'lorebook'
   return matches(ctx, entryAt(ctx, ref)).filter(
-    (twin) => !sameRef(twin, ref) && !ctx.pairs.includes(pairKey(ref, twin)),
+    (twin) => !sameRef(twin, ref) && (ownCounts || twin.place !== ref.place),
   )
+}
+
+/** The twins that an entry cannot be imported beside without the reader deciding so. */
+export function unmarkedTwinsOf(ctx: TwinContext, ref: EntryRef): EntryRef[] {
+  return twinsOf(ctx, ref).filter((twin) => !markOf(ctx, ref, twin))
 }
 
 export function isInUse(ctx: Pick<TwinContext, 'places'>, ref: EntryRef): boolean {
@@ -159,51 +187,78 @@ export function isInUse(ctx: Pick<TwinContext, 'places'>, ref: EntryRef): boolea
   return place.kind !== 'lorebook' || place.selected.includes(ref.index)
 }
 
+/**
+ * Whether the entry counts in settling a pair. A story copy that a selected entry was kept over does
+ * not, even while that entry is Disabled, or choosing a Disabled entry could never settle its pair.
+ */
+export function holdsPlace(
+  ctx: Pick<TwinContext, 'places'>,
+  ref: EntryRef,
+  kept: readonly KeptEntry[] = [],
+): boolean {
+  const place = placeOf(ctx, ref)
+  if (place.kind !== 'story') return isInUse(ctx, ref)
+  const gaveWay = kept.some(
+    (entry) => entry.storyCopies.includes(ref.index) && isInUse(ctx, entry.ref),
+  )
+  return place.modes[ref.index] !== 'never' && !gaveWay
+}
+
+export function isResolved(
+  ctx: TwinContext,
+  a: EntryRef,
+  b: EntryRef,
+  kept: readonly KeptEntry[] = [],
+): boolean {
+  if (markOf(ctx, a, b)) return true
+  const holding = [a, b].filter((ref) => holdsPlace(ctx, ref, kept)).length
+  return holding === 0 || (holding === 1 && ctx.resolved[pairKey(a, b)] === 'used')
+}
+
+/**
+ * Forgets the choices whose two copies are both in use again. Run it after every change of a
+ * selection: unselecting one of them later must not bring the choice back.
+ */
+export function pruneUsed(ctx: TwinContext, kept: readonly KeptEntry[] = []): Resolutions {
+  return Object.fromEntries(
+    Object.entries(ctx.resolved).filter(
+      ([key, resolution]) =>
+        resolution !== 'used' || !refsOf(key).every((ref) => holdsPlace(ctx, ref, kept)),
+    ),
+  )
+}
+
+/** Null without twins; `flagged` while any pair of the entry is unresolved. */
+export function duplicateState(
+  ctx: TwinContext,
+  ref: EntryRef,
+  kept: readonly KeptEntry[] = [],
+): 'flagged' | 'resolved' | null {
+  const twins = twinsOf(ctx, ref)
+  if (twins.length === 0) return null
+  return twins.every((twin) => isResolved(ctx, ref, twin, kept)) ? 'resolved' : 'flagged'
+}
+
 /** Twins within the lorebook do not count, so they all start selected. */
 export function initialSelection(
   entries: readonly PlaceEntry[],
   elsewhere: readonly EntryPlace[],
 ): number[] {
-  const ctx: TwinContext = { places: elsewhere, index: buildTwinIndex(elsewhere), pairs: [] }
+  const ctx: TwinContext = { places: elsewhere, index: buildTwinIndex(elsewhere), resolved: {} }
   return entries.flatMap((entry, i) =>
     matches(ctx, entry).some((twin) => isInUse(ctx, twin)) ? [] : [i],
   )
 }
 
-/** Where the entry's twins in use are: one place by name, elsewhere before this book, then "+N". */
-export function badgeFor(ctx: TwinContext, ref: EntryRef): string | null {
-  const places = new Set(
-    twinsOf(ctx, ref)
-      .filter((twin) => isInUse(ctx, twin))
-      .map((twin) => twin.place),
-  )
-  if (places.size === 0) return null
-  const elsewhere = [...places].find((id) => id !== ref.place)
-  const label = placeName(ctx, { place: elsewhere ?? ref.place, index: 0 }, ref.place)
-  return places.size > 1 ? `${label} +${places.size - 1}` : label
-}
-
-/** A place as text reads it, seen from the lorebook `own`. */
-export function placeName(ctx: Pick<TwinContext, 'places'>, ref: EntryRef, own: string): string {
-  return ref.place === own ? 'This book' : placeOf(ctx, ref).name
-}
-
-/** Entries with a twin anywhere, selected or not. */
-export function duplicateCount(ctx: TwinContext, placeId: string): number {
-  const place = ctx.places.find((p) => p.id === placeId)
-  if (!place) return 0
-  return place.entries.filter((_, index) => twinsOf(ctx, { place: placeId, index }).length > 0)
-    .length
-}
-
-/** Unselected entries whose twin is in use. */
-export function leftOut(ctx: TwinContext, placeId: string): number {
-  const place = ctx.places.find((p) => p.id === placeId)
-  if (!place) return 0
-  const selected = new Set(place.selected)
-  return place.entries.filter(
-    (_, index) => !selected.has(index) && badgeFor(ctx, { place: placeId, index }) !== null,
-  ).length
+/** How many of the lorebook's entries are flagged, and how many of those are not selected. */
+export function flaggedCounts(
+  ctx: TwinContext,
+  placeId: string,
+): { flagged: number; leftOut: number } {
+  const refs = (ctx.places.find((place) => place.id === placeId)?.entries ?? [])
+    .map((_, index) => ({ place: placeId, index }))
+    .filter((ref) => duplicateState(ctx, ref) === 'flagged')
+  return { flagged: refs.length, leftOut: refs.filter((ref) => !isInUse(ctx, ref)).length }
 }
 
 /** An incoming entry kept over the story's copies, which are disabled if it is still kept on import. */

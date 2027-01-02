@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { LorebookImportExport } from '#lib/services/lorebookImportExport/index.ts'
   import { MapPin, Sparkles, Loader2, AlertCircle, Archive, BookOpen } from '@lucide/svelte'
   import * as Card from '#lib/components/ui/card/index.ts'
   import * as Alert from '#lib/components/ui/alert/index.ts'
@@ -27,8 +28,8 @@
     isExpandingSetting: boolean
     settingError: string | null
     importedLorebooks: ImportedLorebookItem[]
-    notDuplicates: string[]
-    onChooseEntries: (id: string, picked: PickedEntries) => void
+    resolvedDuplicates: LorebookImportExport.Resolutions
+    onChooseEntries: (picked: PickedEntries) => void
     onSettingSeedChange: (v: string) => void
     onUseAsIs: () => void
     onExpandSetting: () => void
@@ -43,7 +44,7 @@
     isExpandingSetting,
     settingError,
     importedLorebooks,
-    notDuplicates,
+    resolvedDuplicates,
     onChooseEntries,
     onSettingSeedChange,
     onUseAsIs,
@@ -56,7 +57,7 @@
   let showVaultBrowser = $state(false)
 
   const importedEntries = $derived(selectedEntries(importedLorebooks))
-  const summaries = $derived(choiceSummaries(importedLorebooks, notDuplicates))
+  const summaries = $derived(choiceSummaries(importedLorebooks, resolvedDuplicates))
 
   let choosingId = $state<string | null>(null)
   const choosing = $derived(importedLorebooks.find((lb) => lb.id === choosingId))
@@ -202,9 +203,9 @@
     placeId={choosing.id}
     entries={choosing.entries}
     places={lorebookPlaces(importedLorebooks)}
-    pairs={notDuplicates}
+    resolved={resolvedDuplicates}
     onConfirm={(picked) => {
-      if (choosingId) onChooseEntries(choosingId, picked)
+      onChooseEntries(picked)
       choosingId = null
     }}
     onCancel={() => (choosingId = null)}

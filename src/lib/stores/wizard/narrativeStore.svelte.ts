@@ -22,6 +22,7 @@ import { LorebookImportExport } from '#lib/services/lorebookImportExport/index.t
 import {
   applyPicked,
   contextEntries,
+  remainingResolutions,
   removeLorebookItem,
   selectedEntries,
   startingChoice,
@@ -45,7 +46,7 @@ export class NarrativeStore {
   // Step 2: Lorebook
   importedLorebooks = $state<ImportedLorebookItem[]>([])
   /** Entries marked "Not a duplicate" of each other. */
-  notDuplicates = $state<string[]>([])
+  resolvedDuplicates = $state.raw<LorebookImportExport.Resolutions>({})
   importError = $state<string | null>(null)
 
   // Step 3: Genre
@@ -197,16 +198,17 @@ export class NarrativeStore {
   }
 
   removeLorebook(id: string) {
-    this.importedLorebooks = removeLorebookItem(this.importedLorebooks, id, this.notDuplicates)
-    this.notDuplicates = LorebookImportExport.pairsWithout(this.notDuplicates, id)
+    const resolved = this.resolvedDuplicates
+    this.importedLorebooks = removeLorebookItem(this.importedLorebooks, id, resolved)
+    this.resolvedDuplicates = remainingResolutions(this.importedLorebooks, id, resolved)
     if (this.importedLorebooks.length === 0) {
       this.importError = null
     }
   }
 
-  chooseEntries(id: string, picked: PickedEntries) {
-    this.importedLorebooks = applyPicked(this.importedLorebooks, id, picked)
-    this.notDuplicates = picked.pairs
+  chooseEntries(picked: PickedEntries) {
+    this.importedLorebooks = applyPicked(this.importedLorebooks, picked)
+    this.resolvedDuplicates = picked.resolved
   }
 
   toggleLorebookExpanded(id: string) {
@@ -217,7 +219,7 @@ export class NarrativeStore {
 
   clearAllLorebooks() {
     this.importedLorebooks = []
-    this.notDuplicates = []
+    this.resolvedDuplicates = {}
     this.importError = null
   }
 

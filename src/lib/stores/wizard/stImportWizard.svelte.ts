@@ -17,6 +17,7 @@ import {
   addCardLorebook,
   applyPicked,
   contextEntries,
+  remainingResolutions,
   removeLorebookItem,
   selectedEntries,
   startingChoice,
@@ -131,7 +132,7 @@ export class STImportWizardStore {
   settingError = $state<string | null>(null)
   importedLorebooks = $state<ImportedLorebookItem[]>([])
   /** Entries marked "Not a duplicate" of each other. */
-  notDuplicates = $state<string[]>([])
+  resolvedDuplicates = $state.raw<LorebookImportExport.Resolutions>({})
 
   // Step 5: Writing Style & Chat Options
   selectedMode = $state<StoryMode>('adventure')
@@ -645,13 +646,14 @@ export class STImportWizardStore {
   }
 
   removeLorebook(id: string) {
-    this.importedLorebooks = removeLorebookItem(this.importedLorebooks, id, this.notDuplicates)
-    this.notDuplicates = LorebookImportExport.pairsWithout(this.notDuplicates, id)
+    const resolved = this.resolvedDuplicates
+    this.importedLorebooks = removeLorebookItem(this.importedLorebooks, id, resolved)
+    this.resolvedDuplicates = remainingResolutions(this.importedLorebooks, id, resolved)
   }
 
-  chooseEntries(id: string, picked: PickedEntries) {
-    this.importedLorebooks = applyPicked(this.importedLorebooks, id, picked)
-    this.notDuplicates = picked.pairs
+  chooseEntries(picked: PickedEntries) {
+    this.importedLorebooks = applyPicked(this.importedLorebooks, picked)
+    this.resolvedDuplicates = picked.resolved
   }
 
   toggleLorebookExpanded(id: string) {

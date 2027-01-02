@@ -225,8 +225,8 @@
           onExpandSetting={() => wizard.expandSetting()}
           onSelectLorebookFromVault={(l) => wizard.addLorebookFromVault(l)}
           onRemoveLorebook={(id) => wizard.removeLorebook(id)}
-          notDuplicates={wizard.notDuplicates}
-          onChooseEntries={(id, picked) => wizard.chooseEntries(id, picked)}
+          resolvedDuplicates={wizard.resolvedDuplicates}
+          onChooseEntries={(picked) => wizard.chooseEntries(picked)}
           onToggleLorebookExpanded={(id) => wizard.toggleLorebookExpanded(id)}
         />
       {:else if wizard.currentStep === 6}

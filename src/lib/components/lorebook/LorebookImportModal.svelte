@@ -144,7 +144,7 @@
         entries: LorebookImportExport.chosenEntries(
           parseResult.entries,
           picked.selections[FILE_PLACE],
-          picked.modes,
+          picked.modes[FILE_PLACE],
         ),
       },
       picked.storyCopies.map((i) => storyEntries[i].id),
